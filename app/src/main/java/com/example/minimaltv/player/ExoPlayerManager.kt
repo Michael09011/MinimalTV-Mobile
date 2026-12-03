@@ -24,15 +24,18 @@ class ExoPlayerManager(private val context: Context) {
             .also { player = it }
     }
 
-    fun play(url: String) {
+    fun play(url: String, streamType: String = "") {
+        if (url.isBlank()) return
+        val isHls = streamType == "hls" || (streamType.isEmpty() &&
+            Uri.parse(url).path?.endsWith(".m3u8", ignoreCase = true) == true)
         val uri = Uri.parse(url)
         val mediaItem = MediaItem.Builder()
             .setUri(uri)
-            .setMimeType(if (url.contains(".m3u8")) MimeTypes.APPLICATION_M3U8 else null)
+            .setMimeType(if (isHls) MimeTypes.APPLICATION_M3U8 else null)
             .build()
 
         // HLS(.m3u8)를 위한 전용 소스 빌더 사용 (안정성 강화)
-        val mediaSource = if (url.contains(".m3u8")) {
+        val mediaSource = if (isHls) {
             HlsMediaSource.Factory(DefaultDataSource.Factory(context))
                 .createMediaSource(mediaItem)
         } else {

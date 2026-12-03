@@ -20,10 +20,10 @@
     <string name="playlist_name_placeholder">Enter name (e.g. Korea Channels)</string>
     <string name="add_method_title">Select Add Method</string>
     <string name="add_local_file">Add Local File</string>
-    <string name="select_m3u_file">Select M3U or M3U8 file.</string>
+    <string name="select_m3u_file">Select an M3U, M3U8, or JSON file.</string>
     <string name="file_selected">Selected: %s</string>
     <string name="add_url">Add by URL</string>
-    <string name="add_url_desc">Enter M3U URL address directly.</string>
+    <string name="add_url_desc">Enter a raw M3U or JSON URL.</string>
     <string name="playlist_url">M3U URL Address</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
@@ -94,4 +94,10 @@
     <!-- Common -->
     <string name="common_more">More</string>
     <string name="common_options">Options</string>
+    <string name="channel_unavailable">Playback unavailable</string>
+    <string name="channel_stream_options">Alternative streams</string>
+    <string name="playlist_import_summary">Imported %1$d · Failed %2$d · Unmatched %3$d · Unavailable %4$d</string>
+    <string name="playlist_import_failed">Could not load the playlist.</string>
+    <string name="channel_live">Live</string>
+    <string name="channel_featured">Featured</string>
 </resources>

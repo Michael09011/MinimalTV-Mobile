@@ -128,8 +128,8 @@ fun VideoPlayerScreen(
         }
     }
 
-    LaunchedEffect(channel?.streamUrl) {
-        channel?.streamUrl?.let { url -> exoPlayerManager.play(url) }
+    LaunchedEffect(channel?.streamUrl, channel?.streamType) {
+        channel?.let { exoPlayerManager.play(it.streamUrl, it.streamType) }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {

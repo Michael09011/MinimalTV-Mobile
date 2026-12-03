@@ -20,10 +20,10 @@
     <string name="playlist_name_placeholder">名前を入力してください (例: 日本のチャンネル)</string>
     <string name="add_method_title">追加方法の選択</string>
     <string name="add_local_file">ロー컬 파일 추가</string>
-    <string name="select_m3u_file">M3UまたはM3U8ファイルを選択してください。</string>
+    <string name="select_m3u_file">M3U、M3U8、または JSON ファイルを選択してください。</string>
     <string name="file_selected">選択済み: %s</string>
     <string name="add_url">URLで追加</string>
-    <string name="add_url_desc">M3U URLアドレスを直接入力します。</string>
+    <string name="add_url_desc">M3U または JSON の元の URL を入力します。</string>
     <string name="playlist_url">M3U URLアドレス</string>
     <string name="save">保存</string>
     <string name="cancel">キャンセル</string>
@@ -94,4 +94,10 @@
     <!-- Common -->
     <string name="common_more">もっと見る</string>
     <string name="common_options">オプション</string>
+    <string name="channel_unavailable">再生不可</string>
+    <string name="channel_stream_options">代替ストリーム</string>
+    <string name="playlist_import_summary">取込 %1$d 件 · 失敗 %2$d 件 · 未一致 %3$d 件 · 再生不可 %4$d 件</string>
+    <string name="playlist_import_failed">プレイリストを読み込めませんでした。</string>
+    <string name="channel_live">ライブ</string>
+    <string name="channel_featured">注目</string>
 </resources>

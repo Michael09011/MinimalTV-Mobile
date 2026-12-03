@@ -12,20 +12,23 @@ import com.example.minimaltv.data.local.UpdateInterval
 import com.example.minimaltv.data.model.Playlist
 import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.data.model.EpgProgram
-import com.example.minimaltv.data.parser.M3uParser
+import com.example.minimaltv.data.PlaylistRepository
+import com.example.minimaltv.data.model.PlaylistType
+import com.example.minimaltv.R
 import com.example.minimaltv.data.parser.EpgParser
 import com.example.minimaltv.data.worker.UpdateWorker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 class TvViewModel(application: Application) : AndroidViewModel(application) {
     private val database = AppDatabase.getDatabase(application)
+    private val repository = PlaylistRepository(database)
     private val playlistDao = database.playlistDao()
     private val channelDao = database.channelDao()
     val settingsManager = SettingsManager(application)
@@ -69,8 +72,10 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun scheduleUpdateWorker(interval: UpdateInterval) {
-        workManager.cancelUniqueWork("auto_update_work")
-        if (interval == UpdateInterval.OFF) return
+        if (interval == UpdateInterval.OFF) {
+            workManager.cancelUniqueWork("auto_update_work")
+            return
+        }
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -110,19 +115,29 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun matchEpg(channels: List<Channel>, playlist: Playlist): List<Channel> {
-        val epgPrograms = epgCache[playlist.id] ?: withContext(Dispatchers.IO) {
+        val programs = epgCache[playlist.epgUrl] ?: withContext(Dispatchers.IO) {
             try {
-                val stream = URL(playlist.epgUrl).openStream()
-                val parsed = EpgParser.parse(stream)
-                epgCache[playlist.id] = parsed
-                parsed
-            } catch (e: Exception) { emptyList() }
-        }
-        if (epgPrograms.isEmpty()) return channels
-        val currentTime = System.currentTimeMillis()
-        return channels.map { channel ->
-            val currentProg = epgPrograms.find { it.channelId == channel.name && currentTime in it.startTime..it.endTime }
-            channel.copy(currentProgram = currentProg?.title)
+                URL(playlist.epgUrl).openStream().use { EpgParser.parse(it) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                null
+            }
+        }?.also { epgCache[playlist.epgUrl] = it } ?: return channels
+
+        if (programs.isEmpty()) return channels
+        return withContext(Dispatchers.Default) {
+            val now = System.currentTimeMillis()
+            val currentByChannel = mutableMapOf<String, EpgProgram>()
+            for (program in programs) {
+                if (now in program.startTime..program.endTime) {
+                    currentByChannel.putIfAbsent(program.channelId, program)
+                }
+            }
+            channels.map { channel ->
+                val title = (currentByChannel[channel.tvgId] ?: currentByChannel[channel.name])?.title
+                if (channel.currentProgram == title) channel else channel.copy(currentProgram = title)
+            }
         }
     }
 
@@ -130,24 +145,18 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
         if (!_isSidebarEnabled.value) return
         val current = _currentPlayingChannel.value ?: return
         val list = _selectedChannels.value
-        if (list.isNotEmpty()) {
-            val index = list.indexOfFirst { it.id == current.id }
-            if (index != -1 && index < list.size - 1) {
-                selectChannel(list[index + 1], true)
-            }
-        }
+        val index = list.indexOfFirst { it.id == current.id }
+        if (index >= 0) list.asSequence().drop(index + 1).firstOrNull { it.streamUrl.isNotBlank() }
+            ?.let { selectChannel(it, true) }
     }
 
     fun prevChannel() {
         if (!_isSidebarEnabled.value) return
         val current = _currentPlayingChannel.value ?: return
         val list = _selectedChannels.value
-        if (list.isNotEmpty()) {
-            val index = list.indexOfFirst { it.id == current.id }
-            if (index > 0) {
-                selectChannel(list[index - 1], true)
-            }
-        }
+        val index = list.indexOfFirst { it.id == current.id }
+        if (index > 0) list.subList(0, index).asReversed().firstOrNull { it.streamUrl.isNotBlank() }
+            ?.let { selectChannel(it, true) }
     }
 
     fun movePlaylist(playlist: Playlist, up: Boolean) {
@@ -166,43 +175,44 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectChannel(channel: Channel, enableSidebar: Boolean = true) {
+        if (channel.streamUrl.isBlank()) return
         _currentPlayingChannel.value = channel
         _isSidebarEnabled.value = enableSidebar
         if (enableSidebar) loadChannelsForPlaylist(channel.playlistId)
         viewModelScope.launch(Dispatchers.IO) {
-            channelDao.updateChannel(channel.copy(lastWatched = System.currentTimeMillis()))
+            channelDao.setLastWatched(channel.id, System.currentTimeMillis())
         }
     }
 
     fun addPlaylistFromUrl(name: String, url: String, epgUrl: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val playlistId = UUID.randomUUID().toString()
-                val content = URL(url).readText()
-                val channels = M3uParser.parse(content, playlistId)
-                val maxOrder = playlistDao.getMaxOrder() ?: 0
-                val playlist = Playlist(id = playlistId, name = name, url = url, epgUrl = epgUrl, channelCount = channels.size, displayOrder = maxOrder + 1)
-                playlistDao.insertPlaylist(playlist)
-                channelDao.insertChannels(channels)
-                showToast("플레이리스트 추가 완료")
-            } catch (e: Exception) { showToast("추가 실패") }
+            importWithFeedback {
+                repository.addPlaylist(Playlist(name = name, url = url, epgUrl = epgUrl))
+            }
         }
     }
 
     fun addPlaylistFromLocalFile(name: String, uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val playlistId = UUID.randomUUID().toString()
-                val content = getApplication<Application>().contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                if (content != null) {
-                    val channels = M3uParser.parse(content, playlistId)
-                    val maxOrder = playlistDao.getMaxOrder() ?: 0
-                    val playlist = Playlist(id = playlistId, name = name, url = uri.toString(), channelCount = channels.size, displayOrder = maxOrder + 1)
-                    playlistDao.insertPlaylist(playlist)
-                    channelDao.insertChannels(channels)
-                    showToast("파일 추가 완료")
-                }
-            } catch (e: Exception) { showToast("파일 추가 실패") }
+            importWithFeedback {
+                val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                    ?: error("Cannot read playlist file")
+                val playlist = Playlist(name = name, url = uri.toString(), type = PlaylistType.LOCAL)
+                repository.addPlaylist(playlist, repository.readFile(input))
+            }
+        }
+    }
+
+    private suspend fun importWithFeedback(action: suspend () -> PlaylistRepository.ImportSummary?) {
+        try {
+            val result = action() ?: return
+            showToast(getApplication<Application>().getString(
+                R.string.playlist_import_summary, result.imported, result.failed, result.unmatched, result.unavailable
+            ))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            showToast(getApplication<Application>().getString(R.string.playlist_import_failed))
         }
     }
 
@@ -211,15 +221,32 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
             val updatedPlaylist = playlist.copy(name = newName, epgUrl = newEpgUrl)
             playlistDao.insertPlaylist(updatedPlaylist)
             // EPG 캐시 무효화
-            epgCache.remove(playlist.id)
+            withContext(Dispatchers.Main) { epgCache.remove(playlist.epgUrl) }
         }
     }
 
     fun clearSearchQuery() { _searchQuery.value = "" }
     fun setSearchQuery(query: String) { _searchQuery.value = query }
     private suspend fun showToast(message: String) { withContext(Dispatchers.Main) { Toast.makeText(getApplication(), message, Toast.LENGTH_SHORT).show() } }
-    fun deletePlaylist(playlist: Playlist) { viewModelScope.launch(Dispatchers.IO) { playlistDao.deletePlaylistById(playlist.id); channelDao.deleteChannelsByPlaylist(playlist.id) } }
-    fun toggleFavorite(channel: Channel) { viewModelScope.launch(Dispatchers.IO) { val updated = channel.copy(isFavorite = !channel.isFavorite); channelDao.updateChannel(updated); if (_currentPlayingChannel.value?.id == channel.id) _currentPlayingChannel.value = updated } }
-    fun refreshPlaylist(playlist: Playlist) { viewModelScope.launch(Dispatchers.IO) { try { val content = URL(playlist.url).readText(); val channels = M3uParser.parse(content, playlist.id); channelDao.deleteChannelsByPlaylist(playlist.id); channelDao.insertChannels(channels); playlistDao.insertPlaylist(playlist.copy(channelCount = channels.size)) } catch (e: Exception) { } } }
-    fun refreshAllPlaylists() { viewModelScope.launch(Dispatchers.IO) { _playlists.value.forEach { refreshPlaylist(it) } } }
+    fun deletePlaylist(playlist: Playlist) {
+        viewModelScope.launch(Dispatchers.IO) { repository.delete(playlist) }
+    }
+
+    fun toggleFavorite(channel: Channel) {
+        viewModelScope.launch(Dispatchers.IO) {
+            channelDao.toggleFavorite(channel.id)
+            val playing = _currentPlayingChannel.value
+            if (playing?.id == channel.id) _currentPlayingChannel.value = playing.copy(isFavorite = !playing.isFavorite)
+        }
+    }
+
+    fun refreshPlaylist(playlist: Playlist) {
+        viewModelScope.launch(Dispatchers.IO) { importWithFeedback { repository.refresh(playlist) } }
+    }
+
+    fun refreshAllPlaylists() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _playlists.value.forEach { playlist -> importWithFeedback { repository.refresh(playlist) } }
+        }
+    }
 }

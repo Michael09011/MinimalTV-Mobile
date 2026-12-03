@@ -1,51 +1,43 @@
 package com.example.minimaltv.data.parser
 
 import com.example.minimaltv.data.model.Channel
-import java.util.UUID
 
 object M3uParser {
-    fun parse(content: String, playlistId: String): List<Channel> {
-        val channels = mutableListOf<Channel>()
-        val lines = content.lines()
-        var currentName = ""
-        var currentLogo = ""
-        var currentCategory = "기타"
+    private val extinf = Regex("""^#EXTINF:((?:[^",]|"[^"]*")*),(.*)$""")
+    private val attribute = Regex("""([\w-]+)="([^"]*)"""")
 
-        lines.forEach { line ->
-            when {
-                line.startsWith("#EXTINF:") -> {
-                    currentName = line.substringAfterLast(",").trim()
-                    currentLogo = extractAttribute(line, "tvg-logo")
-                    currentCategory = extractAttribute(line, "group-title").ifEmpty { "기타" }
+    fun parse(content: String, playlistId: String, baseUrl: String? = null): List<Channel> {
+        val channels = mutableListOf<Channel>()
+        var name = ""
+        var attributes = emptyMap<String, String>()
+        val extended = content.startsWith("#EXTM3U", ignoreCase = true) ||
+            content.lineSequence().any { it.trimStart().startsWith("#EXTINF:") }
+
+        content.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+            if (line.startsWith("#EXTINF:")) {
+                val match = extinf.matchEntire(line)
+                name = match?.groupValues?.get(2)?.trim().orEmpty()
+                attributes = attribute.findAll(match?.groupValues?.get(1).orEmpty())
+                    .associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+            } else if (!line.startsWith("#")) {
+                val stream = PlaylistParser.httpUrl(line, if (extended) baseUrl else null)
+                if (stream != null) {
+                    channels.add(Channel(
+                        id = PlaylistParser.id(playlistId, stream),
+                        playlistId = playlistId,
+                        name = name.ifBlank { stream },
+                        thumbnail = PlaylistParser.httpUrl(attributes["tvg-logo"].orEmpty(), baseUrl),
+                        category = attributes["group-title"].orEmpty().ifEmpty { "기타" },
+                        streamUrl = stream,
+                        tvgName = attributes["tvg-name"].orEmpty(),
+                        tvgId = attributes["tvg-id"].orEmpty(),
+                        sourceFormat = "m3u"
+                    ))
                 }
-                line.startsWith("http") -> {
-                    if (currentName.isNotEmpty()) {
-                        val streamUrl = line.trim()
-                        // streamUrl과 playlistId를 조합하여 고유한 ID 생성 (즐겨찾기 유지용)
-                        val uniqueId = UUID.nameUUIDFromBytes("${playlistId}_$streamUrl".toByteArray()).toString()
-                        
-                        channels.add(
-                            Channel(
-                                id = uniqueId,
-                                playlistId = playlistId,
-                                name = currentName,
-                                thumbnail = currentLogo,
-                                category = currentCategory,
-                                streamUrl = streamUrl
-                            )
-                        )
-                    }
-                }
+                name = ""
+                attributes = emptyMap()
             }
         }
-        return channels
-    }
-
-    private fun extractAttribute(line: String, attribute: String): String {
-        val key = "$attribute=\""
-        if (!line.contains(key)) return ""
-        val start = line.indexOf(key) + key.length
-        val end = line.indexOf("\"", start)
-        return if (end != -1) line.substring(start, end) else ""
+        return channels.distinctBy { it.id }
     }
 }

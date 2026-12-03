@@ -9,18 +9,18 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.minimaltv.R
 import com.example.minimaltv.data.local.AppDatabase
-import com.example.minimaltv.data.parser.M3uParser
+import com.example.minimaltv.data.PlaylistRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import java.net.URL
 
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val database = AppDatabase.getDatabase(applicationContext)
         val playlistDao = database.playlistDao()
-        val channelDao = database.channelDao()
+        val repository = PlaylistRepository(database)
 
         try {
             val playlists = playlistDao.getAllPlaylists().first()
@@ -28,13 +28,9 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
             playlists.forEach { playlist ->
                 try {
-                    val content = URL(playlist.url).readText()
-                    val channels = M3uParser.parse(content, playlist.id)
-                    
-                    channelDao.deleteChannelsByPlaylist(playlist.id)
-                    channelDao.insertChannels(channels)
-                    playlistDao.insertPlaylist(playlist.copy(channelCount = channels.size))
-                    updateCount++
+                    if (repository.refresh(playlist) != null) updateCount++
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -45,6 +41,8 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
 
             Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             e.printStackTrace()
             Result.retry()

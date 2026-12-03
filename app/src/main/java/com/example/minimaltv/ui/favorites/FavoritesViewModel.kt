@@ -27,8 +27,7 @@ class FavoritesViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun toggleFavorite(channel: Channel) {
         viewModelScope.launch(Dispatchers.IO) {
-            val updated = channel.copy(isFavorite = !channel.isFavorite)
-            channelDao.updateChannel(updated)
+            channelDao.toggleFavorite(channel.id)
         }
     }
 }

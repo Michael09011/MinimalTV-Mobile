@@ -136,8 +136,10 @@ fun MainScreen(tvViewModel: TvViewModel) {
                         navController.navigate("channel_list/${playlist.id}/${playlist.name}")
                     },
                     onChannelClick = { channel, enableSidebar ->
-                        tvViewModel.selectChannel(channel, enableSidebar)
-                        navController.navigate(Screen.Player.route)
+                        if (channel.streamUrl.isNotBlank()) {
+                            tvViewModel.selectChannel(channel, enableSidebar)
+                            navController.navigate(Screen.Player.route)
+                        }
                     },
                     onDeletePlaylist = { tvViewModel.deletePlaylist(it) },
                     onRefreshPlaylist = { tvViewModel.refreshPlaylist(it) },
@@ -180,8 +182,10 @@ fun MainScreen(tvViewModel: TvViewModel) {
                     categoryName = playlistName,
                     onBackClick = { navController.popBackStack() },
                     onChannelClick = { channel ->
-                        tvViewModel.selectChannel(channel, true)
-                        navController.navigate(Screen.Player.route)
+                        if (channel.streamUrl.isNotBlank()) {
+                            tvViewModel.selectChannel(channel, true)
+                            navController.navigate(Screen.Player.route)
+                        }
                     },
                     onFavoriteToggle = { tvViewModel.toggleFavorite(it) }
                 )
@@ -190,8 +194,10 @@ fun MainScreen(tvViewModel: TvViewModel) {
                 FavoritesScreen(
                     favoriteChannels = favorites,
                     onChannelClick = { channel ->
-                        tvViewModel.selectChannel(channel, false)
-                        navController.navigate(Screen.Player.route)
+                        if (channel.streamUrl.isNotBlank()) {
+                            tvViewModel.selectChannel(channel, false)
+                            navController.navigate(Screen.Player.route)
+                        }
                     },
                     onFavoriteToggle = { favoritesViewModel.toggleFavorite(it) }
                 )

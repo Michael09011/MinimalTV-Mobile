@@ -31,6 +31,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.minimaltv.R
 import com.example.minimaltv.data.model.Channel
+import com.example.minimaltv.data.parser.PlaylistParser
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.minimaltv.ui.TvViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,14 +58,21 @@ fun ChannelListScreen(
         listOf(allCategoryLabel) + channels.map { it.category }.distinct().sorted()
     }
 
-    // 최적화: 필터링 로직을 derivedStateOf로 감싸서 불필요한 재계산 방지
-    val filteredChannels by remember {
+    val filteredChannels by remember(allCategoryLabel) {
         derivedStateOf {
-            val categoryFiltered = if (selectedCategory == allCategoryLabel) channels 
-            else channels.filter { it.category == selectedCategory }
-
-            if (searchQuery.isEmpty()) categoryFiltered
-            else categoryFiltered.filter { it.name.contains(searchQuery, ignoreCase = true) }
+            val category = selectedCategory
+            val query = searchQuery
+            if (category == allCategoryLabel && query.isEmpty()) {
+                channels
+            } else {
+                channels.filter { channel ->
+                    (category == allCategoryLabel || channel.category == category) &&
+                        (channel.name.contains(query, ignoreCase = true) ||
+                            channel.description.contains(query, ignoreCase = true) ||
+                            channel.number.contains(query, ignoreCase = true) ||
+                            channel.tvgId.contains(query, ignoreCase = true))
+                }
+            }
         }
     }
 
@@ -175,7 +184,7 @@ fun ChannelListScreen(
                 ) { channel ->
                     ChannelListItem(
                         channel = channel,
-                        onClick = { onChannelClick(channel) },
+                        onClick = onChannelClick,
                         onFavoriteToggle = { onFavoriteToggle(channel) }
                     )
                     HorizontalDivider(
@@ -190,21 +199,27 @@ fun ChannelListScreen(
 }
 
 @Composable
-fun ChannelListItem(channel: Channel, onClick: () -> Unit, onFavoriteToggle: () -> Unit) {
+fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteToggle: () -> Unit) {
+    var showStreams by remember { mutableStateOf(false) }
+    var showDescription by remember { mutableStateOf(false) }
+    val alternatives = remember(channel.alternativesJson) { PlaylistParser.alternatives(channel) }
     val context = LocalContext.current
+    val logoRequest = remember(context, channel.thumbnail) {
+        ImageRequest.Builder(context)
+            .data(channel.thumbnail)
+            .crossfade(true)
+            .size(160)
+            .build()
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = channel.streamUrl.isNotBlank()) { onClick(channel) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(channel.thumbnail)
-                .crossfade(true)
-                .size(160) // 이미지 크기 최적화
-                .build(),
+            model = logoRequest,
             contentDescription = channel.name,
             modifier = Modifier
                 .size(52.dp)
@@ -224,17 +239,65 @@ fun ChannelListItem(channel: Channel, onClick: () -> Unit, onFavoriteToggle: () 
                 maxLines = 1
             )
             Text(
-                text = channel.category,
+                text = listOf(channel.number, channel.category, channel.country, channel.tvgId)
+                    .filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
+            if (channel.live == true || channel.featured == true) {
+                val labels = listOfNotNull(
+                    if (channel.live == true) stringResource(R.string.channel_live) else null,
+                    if (channel.featured == true) stringResource(R.string.channel_featured) else null
+                )
+                Text(labels.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+            }
+            if (channel.streamUrl.isBlank()) {
+                Text(stringResource(R.string.channel_unavailable), style = MaterialTheme.typography.labelSmall)
+            }
+            if (channel.description.isNotBlank()) {
+                Text(
+                    text = channel.description,
+                    modifier = Modifier.clickable { showDescription = true },
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-        IconButton(onClick = onFavoriteToggle) {
+        if (alternatives.size > 1) {
+            Box {
+                IconButton(onClick = { showStreams = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.channel_stream_options))
+                }
+                DropdownMenu(expanded = showStreams, onDismissRequest = { showStreams = false }) {
+                    alternatives.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(listOf(option.quality, option.name).filter { it.isNotBlank() }.joinToString(" · ")) },
+                            onClick = {
+                                showStreams = false
+                                onClick(channel.copy(streamUrl = option.url, streamType = option.type))
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        IconButton(enabled = channel.streamUrl.isNotBlank() || channel.isFavorite, onClick = onFavoriteToggle) {
             Icon(
                 imageVector = if (channel.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = stringResource(R.string.channel_favorite_toggle),
                 tint = if (channel.isFavorite) Color.Red else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
             )
         }
+    }
+    if (showDescription) {
+        AlertDialog(
+            onDismissRequest = { showDescription = false },
+            title = { Text(channel.name) },
+            text = { Text(channel.description) },
+            confirmButton = {
+                TextButton(onClick = { showDescription = false }) { Text(stringResource(R.string.close)) }
+            }
+        )
     }
 }

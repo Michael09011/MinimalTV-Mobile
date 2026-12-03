@@ -74,7 +74,7 @@ fun FavoritesScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(favoriteChannels) { channel ->
+                items(favoriteChannels, key = { it.id }) { channel ->
                     FavoriteChannelCard(
                         channel = channel, 
                         onClick = { onChannelClick(channel) },
@@ -93,7 +93,7 @@ fun FavoriteChannelCard(channel: Channel, onClick: () -> Unit, onFavoriteToggle:
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
+            .clickable(enabled = channel.streamUrl.isNotBlank(), onClick = onClick)
             .padding(bottom = 8.dp)
     ) {
         Box(modifier = Modifier

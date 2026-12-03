@@ -20,10 +20,10 @@
     <string name="playlist_name_placeholder">이름을 입력하세요 (예: 한국 채널)</string>
     <string name="add_method_title">추가 방식 선택</string>
     <string name="add_local_file">로컬 파일 추가</string>
-    <string name="select_m3u_file">M3U 또는 M3U8 파일을 선택하세요.</string>
+    <string name="select_m3u_file">M3U, M3U8 또는 JSON 파일을 선택하세요.</string>
     <string name="file_selected">선택됨: %s</string>
     <string name="add_url">URL로 추가</string>
-    <string name="add_url_desc">M3U URL 주소를 직접 입력합니다.</string>
+    <string name="add_url_desc">M3U 또는 JSON 원본 URL을 입력합니다.</string>
     <string name="playlist_url">M3U URL 주소</string>
     <string name="save">저장</string>
     <string name="cancel">취소</string>
@@ -94,4 +94,10 @@
     <!-- Common -->
     <string name="common_more">더보기</string>
     <string name="common_options">옵션</string>
+    <string name="channel_unavailable">재생 불가</string>
+    <string name="channel_stream_options">대체 스트림</string>
+    <string name="playlist_import_summary">가져온 채널 %1$d개 · 실패 %2$d개 · 매칭 실패 %3$d개 · 재생 불가 %4$d개</string>
+    <string name="playlist_import_failed">재생목록을 불러오지 못했습니다.</string>
+    <string name="channel_live">라이브</string>
+    <string name="channel_featured">추천</string>
 </resources>
