@@ -100,4 +100,6 @@
     <string name="playlist_import_failed">재생목록을 불러오지 못했습니다.</string>
     <string name="channel_live">라이브</string>
     <string name="channel_featured">추천</string>
+    <string name="channel_details">채널 정보</string>
+    <string name="channel_epg_identifier">EPG ID %1$s</string>
 </resources>

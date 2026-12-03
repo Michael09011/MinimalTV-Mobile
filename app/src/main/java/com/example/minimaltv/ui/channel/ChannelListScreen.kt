@@ -2,6 +2,8 @@ package com.example.minimaltv.ui.channel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -200,8 +202,12 @@ fun ChannelListScreen(
 
 @Composable
 fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteToggle: () -> Unit) {
-    var showStreams by remember { mutableStateOf(false) }
-    var showDescription by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showDetails by remember { mutableStateOf(false) }
+    val playable = channel.streamUrl.isNotBlank()
+    val hasDetails = channel.description.isNotBlank() || channel.number.isNotBlank() ||
+        channel.country.isNotBlank() || channel.tvgId.isNotBlank() || channel.live == true ||
+        channel.featured == true || (channel.currentProgram?.isNotBlank() == true && channel.category.isNotBlank())
     val alternatives = remember(channel.alternativesJson) { PlaylistParser.alternatives(channel) }
     val context = LocalContext.current
     val logoRequest = remember(context, channel.thumbnail) {
@@ -214,15 +220,15 @@ fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteTogg
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = channel.streamUrl.isNotBlank()) { onClick(channel) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable(enabled = playable) { onClick(channel) }
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
             model = logoRequest,
-            contentDescription = channel.name,
+            contentDescription = null,
             modifier = Modifier
-                .size(52.dp)
+                .size(48.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentScale = ContentScale.Fit,
@@ -230,73 +236,98 @@ fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteTogg
             placeholder = painterResource(id = android.R.drawable.ic_menu_gallery)
         )
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = channel.name,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = listOf(channel.number, channel.category, channel.country, channel.tvgId)
-                    .filter { it.isNotBlank() }.joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
-            )
-            if (channel.live == true || channel.featured == true) {
-                val labels = listOfNotNull(
-                    if (channel.live == true) stringResource(R.string.channel_live) else null,
-                    if (channel.featured == true) stringResource(R.string.channel_featured) else null
-                )
-                Text(labels.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-            }
-            if (channel.streamUrl.isBlank()) {
-                Text(stringResource(R.string.channel_unavailable), style = MaterialTheme.typography.labelSmall)
-            }
-            if (channel.description.isNotBlank()) {
+            val subtitle = if (!playable) stringResource(R.string.channel_unavailable)
+                else channel.currentProgram?.takeIf { it.isNotBlank() } ?: channel.category
+            if (subtitle.isNotBlank()) {
                 Text(
-                    text = channel.description,
-                    modifier = Modifier.clickable { showDescription = true },
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
+                    color = if (playable) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.error,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        if (alternatives.size > 1) {
+        if (hasDetails || alternatives.size > 1) {
             Box {
-                IconButton(onClick = { showStreams = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.channel_stream_options))
+                IconButton(onClick = { showMenu = true }) {
+                    val label = if (alternatives.size > 1) R.string.channel_stream_options
+                        else R.string.channel_details
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(label))
                 }
-                DropdownMenu(expanded = showStreams, onDismissRequest = { showStreams = false }) {
-                    alternatives.forEach { option ->
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    if (hasDetails) {
                         DropdownMenuItem(
-                            text = { Text(listOf(option.quality, option.name).filter { it.isNotBlank() }.joinToString(" · ")) },
+                            text = { Text(stringResource(R.string.channel_details)) },
                             onClick = {
-                                showStreams = false
-                                onClick(channel.copy(streamUrl = option.url, streamType = option.type))
+                                showMenu = false
+                                showDetails = true
                             }
                         )
+                    }
+                    if (alternatives.size > 1) {
+                        alternatives.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(listOf(option.quality, option.name)
+                                    .filter { it.isNotBlank() }.joinToString(" · ")) },
+                                onClick = {
+                                    showMenu = false
+                                    onClick(channel.copy(streamUrl = option.url, streamType = option.type))
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
-        IconButton(enabled = channel.streamUrl.isNotBlank() || channel.isFavorite, onClick = onFavoriteToggle) {
+        IconToggleButton(
+            checked = channel.isFavorite,
+            enabled = playable || channel.isFavorite,
+            onCheckedChange = { onFavoriteToggle() }
+        ) {
             Icon(
                 imageVector = if (channel.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = stringResource(R.string.channel_favorite_toggle),
-                tint = if (channel.isFavorite) Color.Red else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                tint = if (channel.isFavorite) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
-    if (showDescription) {
+    if (showDetails) {
+        val metadata = listOfNotNull(
+            channel.number.takeIf { it.isNotBlank() },
+            channel.category.takeIf { it.isNotBlank() },
+            channel.country.takeIf { it.isNotBlank() },
+            channel.tvgId.takeIf { it.isNotBlank() }?.let { stringResource(R.string.channel_epg_identifier, it) },
+            if (channel.live == true) stringResource(R.string.channel_live) else null,
+            if (channel.featured == true) stringResource(R.string.channel_featured) else null
+        )
         AlertDialog(
-            onDismissRequest = { showDescription = false },
+            onDismissRequest = { showDetails = false },
             title = { Text(channel.name) },
-            text = { Text(channel.description) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (metadata.isNotEmpty()) {
+                        Text(metadata.joinToString(" · "), style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (channel.description.isNotBlank()) Text(channel.description)
+                }
+            },
             confirmButton = {
-                TextButton(onClick = { showDescription = false }) { Text(stringResource(R.string.close)) }
+                TextButton(onClick = { showDetails = false }) { Text(stringResource(R.string.close)) }
             }
         )
     }

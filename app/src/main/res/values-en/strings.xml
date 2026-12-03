@@ -100,4 +100,6 @@
     <string name="playlist_import_failed">Could not load the playlist.</string>
     <string name="channel_live">Live</string>
     <string name="channel_featured">Featured</string>
+    <string name="channel_details">Channel details</string>
+    <string name="channel_epg_identifier">EPG ID %1$s</string>
 </resources>

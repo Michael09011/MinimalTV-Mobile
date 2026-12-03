@@ -100,4 +100,6 @@
     <string name="playlist_import_failed">プレイリストを読み込めませんでした。</string>
     <string name="channel_live">ライブ</string>
     <string name="channel_featured">注目</string>
+    <string name="channel_details">チャンネル情報</string>
+    <string name="channel_epg_identifier">EPG ID %1$s</string>
 </resources>
