@@ -3,81 +3,78 @@ package com.example.minimaltv.data.parser
 import android.util.Xml
 import com.example.minimaltv.data.model.EpgProgram
 import org.xmlpull.v1.XmlPullParser
+import java.io.BufferedInputStream
 import java.io.InputStream
-import java.text.SimpleDateFormat
-import java.util.*
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
+import java.util.Locale
+import java.util.zip.GZIPInputStream
+
+data class EpgSchedule(val names: Map<String, Set<String>>, val programs: List<EpgProgram>)
 
 object EpgParser {
-    private val dateFormat = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US)
+    private val timestamp = Regex("""(\d{14})(?:\s*(Z|[+-]\d{2}:?\d{2}))?""")
+    private val format = DateTimeFormatter.ofPattern("uuuuMMddHHmmss", Locale.ROOT)
+        .withResolverStyle(ResolverStyle.STRICT)
 
-    fun parse(inputStream: InputStream): List<EpgProgram> {
-        val programs = mutableListOf<EpgProgram>()
-        val parser = Xml.newPullParser()
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-        parser.setInput(inputStream, null)
+    internal fun time(value: String?): Long? = runCatching {
+        val parts = requireNotNull(timestamp.matchEntire(value.orEmpty().trim()))
+        val offset = parts.groupValues[2].ifEmpty { "Z" }
+        LocalDateTime.parse(parts.groupValues[1], format).toInstant(ZoneOffset.of(offset)).toEpochMilli()
+    }.getOrNull()
 
-        var eventType = parser.eventType
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            if (eventType == XmlPullParser.START_TAG && parser.name == "programme") {
-                programs.add(readProgramme(parser))
+    fun parse(input: InputStream, now: Long, checkActive: () -> Unit): EpgSchedule =
+        parse(input, now, Xml.newPullParser(), checkActive)
+
+    internal fun parse(input: InputStream, now: Long, parser: XmlPullParser, checkActive: () -> Unit): EpgSchedule {
+        val buffered = BufferedInputStream(input)
+        buffered.mark(2)
+        val gzip = buffered.read() == 0x1f && buffered.read() == 0x8b
+        buffered.reset()
+        val stream = if (gzip) GZIPInputStream(buffered) else buffered
+        return stream.use {
+            parser.setInput(it, null)
+            require(parser.nextTag() == XmlPullParser.START_TAG && parser.name == "tv")
+            val names = mutableMapOf<String, MutableSet<String>>()
+            val programs = mutableListOf<EpgProgram>()
+            while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                checkActive()
+                if (parser.eventType != XmlPullParser.START_TAG || parser.depth != 2) continue
+                when (parser.name) {
+                    "channel" -> {
+                        val id = parser.getAttributeValue(null, "id").orEmpty()
+                        if (id.isBlank()) continue
+                        val aliases = names.getOrPut(id) { mutableSetOf() }
+                        require(names.size <= 40_000)
+                        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                            if (parser.eventType == XmlPullParser.END_TAG && parser.depth == 2) break
+                            checkActive()
+                            if (parser.eventType == XmlPullParser.START_TAG && parser.depth == 3 &&
+                                parser.name == "display-name" && aliases.size < 16
+                            ) aliases.add(parser.nextText().trim().take(512))
+                        }
+                    }
+                    "programme" -> {
+                        val id = parser.getAttributeValue(null, "channel").orEmpty()
+                        val start = time(parser.getAttributeValue(null, "start")) ?: continue
+                        val stop = time(parser.getAttributeValue(null, "stop")) ?: continue
+                        if (id.isBlank() || stop <= start || stop <= now || start > now + 86_400_000) continue
+                        var title = ""
+                        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                            if (parser.eventType == XmlPullParser.END_TAG && parser.depth == 2) break
+                            checkActive()
+                            if (parser.eventType == XmlPullParser.START_TAG && parser.depth == 3 &&
+                                parser.name == "title" && title.isEmpty()
+                            ) title = parser.nextText().trim().take(512)
+                        }
+                        if (title.isNotEmpty()) programs.add(EpgProgram(id, title, start, stop))
+                        require(programs.size <= 100_000)
+                    }
+                }
             }
-            eventType = parser.next()
-        }
-        return programs
-    }
-
-    private fun readProgramme(parser: XmlPullParser): EpgProgram {
-        val channelId = parser.getAttributeValue(null, "channel")
-        val startStr = parser.getAttributeValue(null, "start")
-        val endStr = parser.getAttributeValue(null, "stop")
-        
-        var title = ""
-        var desc = ""
-
-        while (!(parser.next() == XmlPullParser.END_TAG && parser.name == "programme")) {
-            if (parser.eventType != XmlPullParser.START_TAG) continue
-            when (parser.name) {
-                "title" -> title = readText(parser)
-                "desc" -> desc = readText(parser)
-                else -> skip(parser)
-            }
-        }
-
-        return EpgProgram(
-            channelId = channelId,
-            title = title,
-            startTime = parseDate(startStr),
-            endTime = parseDate(endStr),
-            description = desc
-        )
-    }
-
-    private fun readText(parser: XmlPullParser): String {
-        var result = ""
-        if (parser.next() == XmlPullParser.TEXT) {
-            result = parser.text
-            parser.nextTag()
-        }
-        return result
-    }
-
-    private fun parseDate(dateStr: String?): Long {
-        if (dateStr == null) return 0
-        return try {
-            dateFormat.parse(dateStr)?.time ?: 0
-        } catch (e: Exception) {
-            0
-        }
-    }
-
-    private fun skip(parser: XmlPullParser) {
-        if (parser.eventType != XmlPullParser.START_TAG) throw IllegalStateException()
-        var depth = 1
-        while (depth != 0) {
-            when (parser.next()) {
-                XmlPullParser.END_TAG -> depth--
-                XmlPullParser.START_TAG -> depth++
-            }
+            EpgSchedule(names, programs)
         }
     }
 }

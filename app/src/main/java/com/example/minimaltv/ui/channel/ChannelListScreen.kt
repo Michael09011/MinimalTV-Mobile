@@ -46,6 +46,7 @@ fun ChannelListScreen(
     onChannelClick: (Channel) -> Unit,
     onFavoriteToggle: (Channel) -> Unit
 ) {
+    val guide by viewModel.guide.collectAsState()
     val channels by viewModel.selectedChannels.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     
@@ -186,6 +187,7 @@ fun ChannelListScreen(
                 ) { channel ->
                     ChannelListItem(
                         channel = channel,
+                        guide = guide[channel.id],
                         onClick = onChannelClick,
                         onFavoriteToggle = { onFavoriteToggle(channel) }
                     )
@@ -201,7 +203,7 @@ fun ChannelListScreen(
 }
 
 @Composable
-fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteToggle: () -> Unit) {
+fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteToggle: () -> Unit, guide: com.example.minimaltv.data.ChannelGuide? = null) {
     var showMenu by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     val playable = channel.streamUrl.isNotBlank()
@@ -246,7 +248,7 @@ fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteTogg
                 overflow = TextOverflow.Ellipsis
             )
             val subtitle = if (!playable) stringResource(R.string.channel_unavailable)
-                else channel.currentProgram?.takeIf { it.isNotBlank() } ?: channel.category
+                else listOf(channel.country, channel.category).filter { it.isNotBlank() }.distinct().joinToString(" · ")
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
@@ -257,6 +259,7 @@ fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteTogg
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (playable && guide != null) ProgrammeDetails(guide)
         }
         if (hasDetails || alternatives.size > 1) {
             Box {

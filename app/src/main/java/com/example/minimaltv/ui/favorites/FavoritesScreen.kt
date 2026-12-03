@@ -11,7 +11,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.GridView
+import com.example.minimaltv.ui.channel.ChannelListItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,12 +36,21 @@ fun FavoritesScreen(
     onChannelClick: (Channel) -> Unit,
     onFavoriteToggle: (Channel) -> Unit
 ) {
+
+    var search by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var grid by rememberSaveable { mutableStateOf(true) }
+    val visible = remember(favoriteChannels, query) { favoriteChannels.filter { it.name.contains(query.trim(), ignoreCase = true) } }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_favorites), fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = { /* Search */ }) {
+                    IconButton(onClick = { grid = !grid }) {
+                        Icon(if (grid) Icons.AutoMirrored.Filled.List else Icons.Default.GridView,
+                            contentDescription = stringResource(R.string.favorites_view_mode))
+                    }
+                    IconButton(onClick = { search = !search; if (!search) query = "" }) {
                         Icon(Icons.Default.Search, contentDescription = stringResource(R.string.favorites_search))
                     }
                 }
@@ -68,14 +81,24 @@ fun FavoritesScreen(
                 )
             }
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+            if (search) OutlinedTextField(query, { query = it }, singleLine = true,
+                label = { Text(stringResource(R.string.favorites_search)) },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            if (visible.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(if (favoriteChannels.isEmpty()) R.string.favorites_empty_text else R.string.favorites_no_match),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else LazyVerticalGrid(
+                columns = if (grid) GridCells.Adaptive(152.dp) else GridCells.Fixed(1),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(favoriteChannels, key = { it.id }) { channel ->
-                    FavoriteChannelCard(
+                items(visible, key = { it.id }) { channel ->
+                    if (!grid) {
+                        ChannelListItem(channel, onChannelClick, { onFavoriteToggle(channel) })
+                    } else FavoriteChannelCard(
                         channel = channel, 
                         onClick = { onChannelClick(channel) },
                         onFavoriteToggle = { onFavoriteToggle(channel) }
@@ -104,7 +127,7 @@ fun FavoriteChannelCard(channel: Channel, onClick: () -> Unit, onFavoriteToggle:
         ) {
             AsyncImage(
                 model = channel.thumbnail,
-                contentDescription = "${channel.name} logo",
+                contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit
             )
@@ -149,7 +172,7 @@ fun FavoriteChannelCard(channel: Channel, onClick: () -> Unit, onFavoriteToggle:
                 Icon(
                     imageVector = Icons.Default.Favorite,
                     contentDescription = stringResource(R.string.favorites_remove),
-                    tint = Color.Red,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }

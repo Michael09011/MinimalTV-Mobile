@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -30,9 +31,78 @@ import com.example.minimaltv.ui.TvViewModel
 fun SettingsScreen(viewModel: TvViewModel) {
     val settingsManager = viewModel.settingsManager
     val context = LocalContext.current
+    val currentVersion = remember(context) {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showUpdateIntervalDialog by remember { mutableStateOf(false) }
+
+    val playlists by viewModel.playlists.collectAsState()
+    val guideStatus by viewModel.guideStatus.collectAsState()
+    var showGuideInterval by remember { mutableStateOf(false) }
+    var showSources by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<com.example.minimaltv.data.model.Playlist?>(null) }
+    var source by remember { mutableStateOf("") }
+
+    if (showGuideInterval) {
+        AlertDialog(
+            onDismissRequest = { showGuideInterval = false },
+            title = { Text(stringResource(R.string.epg_interval)) },
+            text = {
+                Column {
+                    listOf(0, 1, 3, 6).forEach { hours ->
+                        TextButton(onClick = {
+                            settingsManager.setEpgRefreshHours(hours)
+                            showGuideInterval = false
+                        }) { Text(epgIntervalLabel(hours)) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showGuideInterval = false }) { Text(stringResource(android.R.string.cancel)) } }
+        )
+    }
+    if (showSources) {
+        AlertDialog(
+            onDismissRequest = { showSources = false },
+            title = { Text(stringResource(R.string.epg_sources)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(playlists, key = { it.id }) { playlist ->
+                        ListItem(
+                            headlineContent = { Text(playlist.name) },
+                            supportingContent = { Text(if (playlist.epgUrl.isBlank()) stringResource(R.string.epg_no_source) else playlist.epgUrl, maxLines = 1) },
+                            modifier = Modifier.clickable { source = playlist.epgUrl; editing = playlist },
+                            trailingContent = {
+                                if (playlist.epgUrl.isNotBlank()) {
+                                    IconButton(enabled = !guideStatus.loading, onClick = { viewModel.refreshGuide(playlist) }) {
+                                        Icon(Icons.Default.Refresh, stringResource(R.string.epg_refresh))
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSources = false }) { Text(stringResource(android.R.string.ok)) } }
+        )
+    }
+    editing?.let { playlist ->
+        val valid = source.isBlank() || com.example.minimaltv.data.parser.PlaylistParser.httpUrl(source) != null
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(playlist.name) },
+            text = { OutlinedTextField(source, { source = it }, label = { Text(stringResource(R.string.epg_url_optional)) },
+                singleLine = true, isError = !valid) },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = {
+                    viewModel.editPlaylist(playlist, playlist.name, source)
+                    editing = null
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(android.R.string.cancel)) } }
+        )
+    }
 
     // 언어 설정 다이얼로그
     if (showLanguageDialog) {
@@ -197,14 +267,6 @@ fun SettingsScreen(viewModel: TvViewModel) {
                     onCheckedChange = { settingsManager.setHardwareAcceleration(it) }
                 )
                 
-                SettingsToggleItem(
-                    title = stringResource(R.string.settings_epg),
-                    description = stringResource(R.string.settings_epg_desc),
-                    icon = Icons.Default.Info,
-                    checked = settingsManager.isEpgEnabled.value,
-                    onCheckedChange = { settingsManager.setEpgEnabled(it) }
-                )
-
                 SettingsNavigationItem(
                     title = stringResource(R.string.settings_update_interval),
                     description = when(settingsManager.updateInterval.value) {
@@ -217,14 +279,47 @@ fun SettingsScreen(viewModel: TvViewModel) {
                     onClick = { showUpdateIntervalDialog = true }
                 )
 
+                SettingsSectionHeader(stringResource(R.string.epg_section))
+                SettingsToggleItem(
+                    title = stringResource(R.string.settings_epg),
+                    description = stringResource(R.string.settings_epg_desc),
+                    icon = Icons.Default.Info,
+                    checked = settingsManager.isEpgEnabled.value,
+                    onCheckedChange = { settingsManager.setEpgEnabled(it) }
+                )
+
+                SettingsNavigationItem(
+                    title = stringResource(R.string.epg_sources),
+                    description = when {
+                        guideStatus.loading -> stringResource(R.string.epg_loading)
+                        guideStatus.failed -> stringResource(R.string.epg_failed)
+                        guideStatus.fetchedAt != null -> {
+                            val date = java.util.Date(requireNotNull(guideStatus.fetchedAt))
+                            val day = android.text.format.DateFormat.getDateFormat(context).format(date)
+                            val time = android.text.format.DateFormat.getTimeFormat(context).format(date)
+                            stringResource(R.string.epg_updated, "$day $time")
+                        }
+                        else -> stringResource(R.string.epg_source_hint)
+                    },
+                    icon = Icons.Default.Sync,
+                    onClick = { showSources = true }
+                )
+
+                SettingsNavigationItem(
+                    title = stringResource(R.string.epg_interval),
+                    description = epgIntervalLabel(settingsManager.epgRefreshHours.value),
+                    icon = Icons.Default.Schedule,
+                    onClick = { showGuideInterval = true }
+                )
+
                 SettingsSectionHeader(stringResource(R.string.settings_info))
                 ListItem(
                     modifier = Modifier.clickable {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Michael09011/IPTV-Mobile-APP/releases"))
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Michael09011/MinimalTV-Mobile/releases"))
                         context.startActivity(intent)
                     },
                     headlineContent = { Text(stringResource(R.string.settings_version)) },
-                    supportingContent = { Text(stringResource(R.string.settings_latest_version) + " (v1.0.3)") },
+                    supportingContent = { Text("v$currentVersion") },
                     leadingContent = {
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -235,11 +330,6 @@ fun SettingsScreen(viewModel: TvViewModel) {
                                 Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
-                    },
-                    trailingContent = {
-                        Surface(color = Color(0xFF4CAF50), shape = androidx.compose.foundation.shape.CircleShape) {
-                            Text(text = stringResource(R.string.settings_status_latest), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        }
                     }
                 )
                 
@@ -248,7 +338,7 @@ fun SettingsScreen(viewModel: TvViewModel) {
                     description = "GitHub Releases",
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
                     onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Michael09011/IPTV-Mobile-APP/releases"))
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Michael09011/MinimalTV-Mobile/releases"))
                         context.startActivity(intent)
                     }
                 )
@@ -272,7 +362,7 @@ fun SettingsScreen(viewModel: TvViewModel) {
 fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.Bold
@@ -334,3 +424,8 @@ fun SettingsNavigationItem(
         }
     )
 }
+
+
+@Composable
+private fun epgIntervalLabel(hours: Int): String = if (hours == 0) stringResource(R.string.epg_manual)
+    else stringResource(R.string.epg_interval_hours, hours)

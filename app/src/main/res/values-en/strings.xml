@@ -102,4 +102,26 @@
     <string name="channel_featured">Featured</string>
     <string name="channel_details">Channel details</string>
     <string name="channel_epg_identifier">EPG ID %1$s</string>
+    <string name="epg_section">Guide and data</string>
+    <string name="epg_sources">Guide sources</string>
+    <string name="epg_no_source">No guide URL</string>
+    <string name="epg_refresh">Refresh guide</string>
+    <string name="epg_loading">Downloading guide</string>
+    <string name="epg_failed">Could not fetch the guide</string>
+    <string name="epg_updated">Last updated %1$s</string>
+    <string name="epg_source_hint">Edit playlist guide URLs or refresh manually</string>
+    <string name="epg_url_optional">EPG URL (optional)</string>
+    <string name="epg_invalid_url">Enter a valid HTTP or HTTPS address</string>
+    <string name="epg_next">Next %1$s · %2$s</string>
+    <string name="epg_time_range">%1$s–%2$s</string>
+    <string name="player_live">LIVE</string>
+    <string name="favorites_view_mode">Switch list / grid</string>
+    <string name="favorites_empty_text">No saved favorites</string>
+    <string name="favorites_no_match">No matching channels</string>
+    <string name="playlist_search">Search playlists</string>
+    <string name="epg_interval">Guide refresh interval</string>
+    <string name="epg_manual">Manual refresh</string>
+    <string name="epg_interval_hours">Every %1$d h while viewing</string>
+    <string name="player_stream_error">Could not play this stream</string>
+    <string name="player_retry">Retry</string>
 </resources>

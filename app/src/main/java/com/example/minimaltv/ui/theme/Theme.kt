@@ -2,25 +2,30 @@ package com.example.minimaltv.ui.theme
 
 import android.app.Activity
 import android.graphics.Color
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = androidx.compose.ui.graphics.Color(0xFFA5B4FC),
+    onPrimary = androidx.compose.ui.graphics.Color(0xFF171B35),
+    primaryContainer = androidx.compose.ui.graphics.Color(0xFF282D49),
+    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFE0E5FF),
+    background = androidx.compose.ui.graphics.Color.Black,
+    surface = androidx.compose.ui.graphics.Color(0xFF09090B),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF18181B),
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF18181B),
+    onBackground = androidx.compose.ui.graphics.Color(0xFFF4F4F5),
+    onSurface = androidx.compose.ui.graphics.Color(0xFFF4F4F5),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFA1A1AA),
+    outlineVariant = androidx.compose.ui.graphics.Color(0xFF27272A)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40,
+    primary = androidx.compose.ui.graphics.Color(0xFF424DA0),
     background = androidx.compose.ui.graphics.Color(0xFFF8F9FA),
     surface = androidx.compose.ui.graphics.Color.White
 )
@@ -28,17 +33,9 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun MinimalTVTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

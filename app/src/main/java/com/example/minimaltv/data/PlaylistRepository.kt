@@ -34,7 +34,11 @@ class PlaylistRepository(private val db: AppDatabase) {
         val parsed = PlaylistParser.parse(text, playlist.id, base)
         return db.withTransaction {
             val order = (playlists.getMaxOrder() ?: 0) + 1
-            playlists.insertPlaylist(playlist.copy(channelCount = parsed.channels.size, displayOrder = order))
+            playlists.insertPlaylist(playlist.copy(
+                epgUrl = playlist.epgUrl.trim().ifEmpty { parsed.epgUrl.orEmpty() },
+                channelCount = parsed.channels.size,
+                displayOrder = order
+            ))
             channels.insertChannels(parsed.channels)
             rematchMetadata()
             summary(channels.getPlaylistSnapshot(playlist.id), parsed.failed)

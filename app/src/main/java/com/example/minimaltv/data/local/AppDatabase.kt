@@ -29,8 +29,13 @@ interface PlaylistDao {
     suspend fun getMaxOrder(): Int?
 }
 
+data class PlaylistFormat(val playlistId: String, val sourceFormat: String)
+
 @Dao
 interface ChannelDao {
+    @Query("SELECT DISTINCT playlistId, sourceFormat FROM channels WHERE sourceFormat != ''")
+    fun getPlaylistFormats(): Flow<List<PlaylistFormat>>
+
     @Query("SELECT * FROM channels WHERE playlistId = :playlistId")
     fun getChannelsByPlaylist(playlistId: String): Flow<List<Channel>>
 

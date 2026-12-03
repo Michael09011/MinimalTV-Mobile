@@ -5,15 +5,11 @@
         <include domain="sharedpref" path="." />
         <!-- Include all databases -->
         <include domain="database" path="." />
-        <!-- Exclude cache files -->
-        <exclude domain="file" path="cache/" />
     </cloud-backup>
     <device-transfer>
         <!-- Include all shared preferences -->
         <include domain="sharedpref" path="." />
         <!-- Include all databases -->
         <include domain="database" path="." />
-        <!-- Exclude cache files -->
-        <exclude domain="file" path="cache/" />
     </device-transfer>
 </data-extraction-rules>

@@ -23,6 +23,13 @@ class SettingsManager(context: Context) {
     var themeMode = mutableStateOf(ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name))
     var updateInterval = mutableStateOf(UpdateInterval.valueOf(prefs.getString("update_interval", UpdateInterval.OFF.name) ?: UpdateInterval.OFF.name))
 
+    val epgRefreshHours = mutableStateOf(prefs.getInt("epg_refresh_hours", 1))
+
+    fun setEpgRefreshHours(hours: Int) {
+        epgRefreshHours.value = hours
+        prefs.edit().putInt("epg_refresh_hours", hours).apply()
+    }
+
     fun setHardwareAcceleration(enabled: Boolean) {
         isHardwareAccelerationEnabled.value = enabled
         prefs.edit().putBoolean("hw_accel", enabled).apply()

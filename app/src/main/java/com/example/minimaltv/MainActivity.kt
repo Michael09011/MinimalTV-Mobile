@@ -89,6 +89,13 @@ fun MainScreen(tvViewModel: TvViewModel) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    LaunchedEffect(currentRoute) {
+        tvViewModel.observeGuide(
+            active = currentRoute == Screen.ChannelList.route || currentRoute == Screen.Player.route,
+            player = currentRoute == Screen.Player.route
+        )
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
@@ -103,6 +110,11 @@ fun MainScreen(tvViewModel: TvViewModel) {
                         NavigationBarItem(
                             icon = { Icon(screen.icon, contentDescription = null) },
                             label = { Text(stringResource(screen.titleResId)) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary
+                            ),
                             selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true,
                             onClick = {
                                 navController.navigate(screen.route) {
@@ -133,7 +145,7 @@ fun MainScreen(tvViewModel: TvViewModel) {
                     recentChannels = recentChannels,
                     onAddClick = { navController.navigate(Screen.AddPlaylist.route) },
                     onPlaylistClick = { playlist ->
-                        navController.navigate("channel_list/${playlist.id}/${playlist.name}")
+                        navController.navigate("channel_list/${playlist.id}/${android.net.Uri.encode(playlist.name)}")
                     },
                     onChannelClick = { channel, enableSidebar ->
                         if (channel.streamUrl.isNotBlank()) {

@@ -102,4 +102,26 @@
     <string name="channel_featured">추천</string>
     <string name="channel_details">채널 정보</string>
     <string name="channel_epg_identifier">EPG ID %1$s</string>
+    <string name="epg_section">편성표 및 데이터</string>
+    <string name="epg_sources">편성표 소스</string>
+    <string name="epg_no_source">편성표 주소 없음</string>
+    <string name="epg_refresh">편성표 새로고침</string>
+    <string name="epg_loading">편성표 수신 중</string>
+    <string name="epg_failed">편성표를 가져오지 못했습니다</string>
+    <string name="epg_updated">마지막 갱신 %1$s</string>
+    <string name="epg_source_hint">플레이리스트별 주소를 편집하거나 수동으로 갱신합니다</string>
+    <string name="epg_url_optional">EPG URL (선택 사항)</string>
+    <string name="epg_invalid_url">올바른 HTTP 또는 HTTPS 주소를 입력하세요</string>
+    <string name="epg_next">다음 %1$s · %2$s</string>
+    <string name="epg_time_range">%1$s–%2$s</string>
+    <string name="player_live">LIVE</string>
+    <string name="favorites_view_mode">목록 / 그리드 변경</string>
+    <string name="favorites_empty_text">저장된 즐겨찾기가 없습니다</string>
+    <string name="favorites_no_match">검색 결과가 없습니다</string>
+    <string name="playlist_search">플레이리스트 검색</string>
+    <string name="epg_interval">EPG 자동 갱신 주기</string>
+    <string name="epg_manual">수동 갱신</string>
+    <string name="epg_interval_hours">사용 중 %1$d시간마다</string>
+    <string name="player_stream_error">스트림을 재생할 수 없습니다</string>
+    <string name="player_retry">다시 시도</string>
 </resources>

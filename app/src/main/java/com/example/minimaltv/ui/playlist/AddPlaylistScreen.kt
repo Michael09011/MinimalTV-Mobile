@@ -124,7 +124,7 @@ fun AddPlaylistScreen(
                 
                 // EPG URL 입력 필드 추가
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("EPG URL (선택사항)", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.epg_url_optional), style = MaterialTheme.typography.titleSmall)
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = epgUrl,

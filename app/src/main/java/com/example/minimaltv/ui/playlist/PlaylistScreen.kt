@@ -49,6 +49,10 @@ fun PlaylistScreen(
     onRefreshAll: () -> Unit
 ) {
     val playlists by tvViewModel.playlists.collectAsState()
+    val formats by tvViewModel.playlistFormats.collectAsState()
+    var showSearch by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val visiblePlaylists = playlists.filter { it.name.contains(query.trim(), ignoreCase = true) }
     val context = LocalContext.current
     
     var showTopMenu by remember { mutableStateOf(false) }
@@ -72,7 +76,7 @@ fun PlaylistScreen(
                     OutlinedTextField(
                         value = editEpgUrl,
                         onValueChange = { editEpgUrl = it },
-                        label = { Text("EPG URL") },
+                        label = { Text(stringResource(R.string.epg_url_optional)) },
                         placeholder = { Text("http://example.com/epg.xml") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -99,6 +103,7 @@ fun PlaylistScreen(
                         val id = context.resources.getIdentifier("ic_app_logo", "drawable", context.packageName)
                         if (id != 0) id else android.R.drawable.ic_menu_gallery
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         modifier = Modifier.size(36.dp),
                         shape = CircleShape,
@@ -106,12 +111,17 @@ fun PlaylistScreen(
                     ) {
                         Image(
                             painter = painterResource(id = logoResId),
-                            contentDescription = stringResource(R.string.app_name),
+                            contentDescription = null,
                             modifier = Modifier.padding(6.dp)
                         )
                     }
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                    }
                 },
                 actions = {
+                    IconButton(onClick = { showSearch = !showSearch; if (!showSearch) query = "" }) {
+                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.playlist_search))
+                    }
                     IconButton(onClick = onAddClick) {
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_playlist))
                     }
@@ -136,9 +146,13 @@ fun PlaylistScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (recentChannels.isNotEmpty()) {
+            if (showSearch) item {
+                OutlinedTextField(query, { query = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.playlist_search)) }, modifier = Modifier.fillMaxWidth())
+            }
+            if (recentChannels.isNotEmpty() && query.isBlank()) {
                 item {
                     Column(modifier = Modifier.padding(vertical = 8.dp)) {
                         Text(
@@ -151,7 +165,7 @@ fun PlaylistScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(end = 16.dp)
                         ) {
-                            items(recentChannels) { channel ->
+                            items(recentChannels, key = { it.id }) { channel ->
                                 RecentChannelItem(channel = channel, onClick = { onChannelClick(channel, false) })
                             }
                         }
@@ -176,14 +190,16 @@ fun PlaylistScreen(
 
             if (playlists.isEmpty()) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.playlist_empty), color = MaterialTheme.colorScheme.outline)
                     }
                 }
             } else {
-                itemsIndexed(playlists) { index, playlist ->
+                items(visiblePlaylists, key = { it.id }) { playlist ->
+                    val index = playlists.indexOfFirst { it.id == playlist.id }
                     PlaylistCard(
                         playlist = playlist,
+                        format = formats[playlist.id],
                         isFirst = index == 0,
                         isLast = index == playlists.size - 1,
                         onClick = { onPlaylistClick(playlist) },
@@ -206,7 +222,8 @@ fun PlaylistScreen(
 
 @Composable
 fun PlaylistCard(
-    playlist: Playlist, 
+    playlist: Playlist,
+    format: String?,
     isFirst: Boolean,
     isLast: Boolean,
     onClick: () -> Unit, 
@@ -239,7 +256,7 @@ fun PlaylistCard(
             Spacer(modifier = Modifier.width(8.dp))
             
             Box(
-                modifier = Modifier.size(48.dp).background(Color.White, RoundedCornerShape(12.dp)),
+                modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -248,13 +265,11 @@ fun PlaylistCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = playlist.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    text = stringResource(R.string.playlist_channels_count, playlist.channelCount), 
+                    text = listOfNotNull(stringResource(R.string.playlist_channels_count, playlist.channelCount), format).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, 
                     color = MaterialTheme.colorScheme.outline
                 )
-                if (playlist.epgUrl.isNotEmpty()) {
-                    Text(text = "EPG: ${playlist.epgUrl}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+
             }
             Box {
                 IconButton(onClick = { showItemMenu = true }) {

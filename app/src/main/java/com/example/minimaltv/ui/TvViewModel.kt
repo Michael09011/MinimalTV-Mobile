@@ -11,7 +11,10 @@ import com.example.minimaltv.data.local.SettingsManager
 import com.example.minimaltv.data.local.UpdateInterval
 import com.example.minimaltv.data.model.Playlist
 import com.example.minimaltv.data.model.Channel
-import com.example.minimaltv.data.model.EpgProgram
+import com.example.minimaltv.data.ChannelGuide
+import com.example.minimaltv.data.EpgGuide
+import com.example.minimaltv.data.parser.PlaylistParser
+import androidx.compose.runtime.snapshotFlow
 import com.example.minimaltv.data.PlaylistRepository
 import com.example.minimaltv.data.model.PlaylistType
 import com.example.minimaltv.R
@@ -24,6 +27,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
+import java.net.HttpURLConnection
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
 
 class TvViewModel(application: Application) : AndroidViewModel(application) {
@@ -36,6 +43,11 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
+    val playlistFormats = channelDao.getPlaylistFormats().map { rows ->
+        rows.groupBy { it.playlistId }.mapValues { (_, formats) ->
+            formats.map { if (it.sourceFormat == "m3u") "M3U" else "JSON" }.distinct().singleOrNull()
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _selectedChannels = MutableStateFlow<List<Channel>>(emptyList())
     val selectedChannels: StateFlow<List<Channel>> = _selectedChannels.asStateFlow()
@@ -52,7 +64,15 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSidebarEnabled = MutableStateFlow(true)
     val isSidebarEnabled: StateFlow<Boolean> = _isSidebarEnabled.asStateFlow()
 
-    private val epgCache = mutableMapOf<String, List<EpgProgram>>()
+    private data class CachedGuide(val guide: EpgGuide, val fetchedAt: Long)
+    private val epgCache = android.util.LruCache<String, CachedGuide>(2)
+    private val _guide = MutableStateFlow<Map<String, ChannelGuide>>(emptyMap())
+    val guide = _guide.asStateFlow()
+    private val _guideStatus = MutableStateFlow(GuideStatus())
+    val guideStatus = _guideStatus.asStateFlow()
+    data class GuideStatus(val loading: Boolean = false, val fetchedAt: Long? = null, val failed: Boolean = false)
+    private var guideJob: Job? = null
+    private var manualGuideJob: Job? = null
     private var channelLoadJob: Job? = null
 
     init {
@@ -95,7 +115,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadChannelsForPlaylist(playlistId: String) {
-        if (_currentPlaylistId.value == playlistId && _selectedChannels.value.isNotEmpty()) return
+        if (_currentPlaylistId.value == playlistId && channelLoadJob?.isActive == true) return
         
         _currentPlaylistId.value = playlistId
         _selectedChannels.value = emptyList()
@@ -103,43 +123,84 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
         
         channelLoadJob = viewModelScope.launch {
             channelDao.getChannelsByPlaylist(playlistId).collect { channels ->
-                val playlist = _playlists.value.find { it.id == playlistId }
-                val updatedChannels = if (settingsManager.isEpgEnabled.value && playlist != null && playlist.epgUrl.isNotEmpty()) {
-                    matchEpg(channels, playlist)
-                } else {
-                    channels
-                }
-                _selectedChannels.value = updatedChannels
+                _selectedChannels.value = channels
             }
         }
     }
 
-    private suspend fun matchEpg(channels: List<Channel>, playlist: Playlist): List<Channel> {
-        val programs = epgCache[playlist.epgUrl] ?: withContext(Dispatchers.IO) {
-            try {
-                URL(playlist.epgUrl).openStream().use { EpgParser.parse(it) }
+    fun observeGuide(active: Boolean, player: Boolean) {
+        guideJob?.cancel()
+        _guide.value = emptyMap()
+        if (!active) return
+        guideJob = viewModelScope.launch {
+            val targets = if (player) currentPlayingChannel.map { listOfNotNull(it) } else selectedChannels
+            combine(targets, playlists, snapshotFlow { settingsManager.isEpgEnabled.value }) { rows, lists, enabled ->
+                val id = rows.firstOrNull()?.playlistId
+                val source = if (enabled) lists.firstOrNull { it.id == id }?.epgUrl.orEmpty() else ""
+                source to rows
+            }.collectLatest { (url, rows) ->
+                _guide.value = emptyMap()
+                if (url.isBlank()) return@collectLatest
+                while (true) {
+                    val cached = try {
+                        fetchGuide(url)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        _guide.value = emptyMap()
+                        if (manualGuideJob?.isActive != true) _guideStatus.value = GuideStatus(failed = true)
+                        delay(60_000)
+                        continue
+                    }
+                    if (manualGuideJob?.isActive != true) _guideStatus.value = GuideStatus(fetchedAt = cached.fetchedAt)
+                    _guide.value = withContext(Dispatchers.Default) {
+                        val now = System.currentTimeMillis()
+                        buildMap {
+                            for (channel in rows) {
+                                ensureActive()
+                                cached.guide.lookup(channel, now)?.let { put(channel.id, it) }
+                            }
+                        }
+                    }
+                    delay(15_000)
+                }
+            }
+        }
+    }
+
+    fun refreshGuide(playlist: Playlist) {
+        if (manualGuideJob?.isActive == true) return
+        manualGuideJob = viewModelScope.launch {
+            _guideStatus.value = GuideStatus(loading = true)
+            _guideStatus.value = try {
+                GuideStatus(fetchedAt = fetchGuide(playlist.epgUrl, force = true).fetchedAt)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: Exception) {
-                null
-            }
-        }?.also { epgCache[playlist.epgUrl] = it } ?: return channels
-
-        if (programs.isEmpty()) return channels
-        return withContext(Dispatchers.Default) {
-            val now = System.currentTimeMillis()
-            val currentByChannel = mutableMapOf<String, EpgProgram>()
-            for (program in programs) {
-                if (now in program.startTime..program.endTime) {
-                    currentByChannel.putIfAbsent(program.channelId, program)
-                }
-            }
-            channels.map { channel ->
-                val title = (currentByChannel[channel.tvgId] ?: currentByChannel[channel.name])?.title
-                if (channel.currentProgram == title) channel else channel.copy(currentProgram = title)
+            } catch (_: Exception) {
+                GuideStatus(failed = true)
             }
         }
     }
+
+    private suspend fun fetchGuide(url: String, force: Boolean = false): CachedGuide =
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val ttl = settingsManager.epgRefreshHours.value * 3_600_000L
+            if (!force) epgCache.get(url)?.takeIf { ttl == 0L || now - it.fetchedAt in 0 until ttl }
+                ?.let { return@withContext it }
+            val source = requireNotNull(PlaylistParser.httpUrl(url))
+            val connection = URL(source).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 15_000
+                require(connection.responseCode in 200..299)
+                val scope = currentCoroutineContext()
+                val schedule = connection.inputStream.use { EpgParser.parse(it, now) { scope.ensureActive() } }
+                CachedGuide(EpgGuide(schedule), System.currentTimeMillis()).also { epgCache.put(url, it) }
+            } finally {
+                connection.disconnect()
+            }
+        }
 
     fun nextChannel() {
         if (!_isSidebarEnabled.value) return
@@ -218,10 +279,13 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     fun editPlaylist(playlist: Playlist, newName: String, newEpgUrl: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val updatedPlaylist = playlist.copy(name = newName, epgUrl = newEpgUrl)
-            playlistDao.insertPlaylist(updatedPlaylist)
-            // EPG 캐시 무효화
-            withContext(Dispatchers.Main) { epgCache.remove(playlist.epgUrl) }
+            val epg = newEpgUrl.trim()
+            if (epg.isNotEmpty() && PlaylistParser.httpUrl(epg) == null) {
+                showToast(getApplication<Application>().getString(R.string.epg_invalid_url))
+                return@launch
+            }
+            val latest = playlistDao.getPlaylist(playlist.id) ?: return@launch
+            playlistDao.insertPlaylist(latest.copy(name = newName, epgUrl = epg))
         }
     }
 

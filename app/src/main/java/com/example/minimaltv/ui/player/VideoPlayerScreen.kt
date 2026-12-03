@@ -1,5 +1,8 @@
 package com.example.minimaltv.ui.player
 
+import com.example.minimaltv.data.ChannelGuide
+import com.example.minimaltv.ui.channel.ProgrammeDetails
+import kotlinx.coroutines.delay
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -59,6 +62,7 @@ fun VideoPlayerScreen(
     onBackClick: () -> Unit
 ) {
     val channel by viewModel.currentPlayingChannel.collectAsState()
+    val guide by viewModel.guide.collectAsState()
     val channels by viewModel.selectedChannels.collectAsState()
     val hardwareAcceleration = viewModel.settingsManager.isHardwareAccelerationEnabled.value
     
@@ -66,6 +70,10 @@ fun VideoPlayerScreen(
     val exoPlayerManager = remember { ExoPlayerManager(context) }
     val player = remember { exoPlayerManager.initializePlayer(hardwareAcceleration) }
     var isPlaying by remember { mutableStateOf(false) }
+    var buffering by remember { mutableStateOf(true) }
+    var playbackError by remember { mutableStateOf(false) }
+    var live by remember { mutableStateOf(false) }
+    var controlActivity by remember { mutableIntStateOf(0) }
     var showControls by remember { mutableStateOf(true) }
     var isLandscape by remember { mutableStateOf(false) }
     var showSidebar by remember { mutableStateOf(false) }
@@ -92,8 +100,20 @@ fun VideoPlayerScreen(
         }
     } }
 
+    LaunchedEffect(showControls, showSidebar, showVolumeBar, isPlaying, controlActivity, channel?.id) {
+        if (showControls && isPlaying && !showSidebar && !showVolumeBar) {
+            delay(3_000)
+            showControls = false
+        }
+    }
+
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
+            override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) {
+                live = player.isCurrentMediaItemLive
+                buffering = player.playbackState == androidx.media3.common.Player.STATE_BUFFERING
+                playbackError = player.playerError != null
+            }
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
         }
         player.addListener(listener)
@@ -151,6 +171,21 @@ fun VideoPlayerScreen(
                 )
         )
 
+        if (buffering && !playbackError) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).size(36.dp))
+        }
+        if (playbackError) {
+            Surface(modifier = Modifier.align(Alignment.Center), shape = RoundedCornerShape(12.dp)) {
+                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.player_stream_error))
+                    TextButton(onClick = {
+                        channel?.let { exoPlayerManager.play(it.streamUrl, it.streamType) }
+                        showControls = true
+                    }) { Text(stringResource(R.string.player_retry)) }
+                }
+            }
+        }
+
         // 사이드바 채널 목록 최적화
         AnimatedVisibility(
             visible = showSidebar,
@@ -196,13 +231,15 @@ fun VideoPlayerScreen(
         if (showControls) {
             PlayerControlsOverlay(
                 channel = channel,
+                guide = channel?.let { guide[it.id] },
+                live = live,
                 isPlaying = isPlaying,
                 isLandscape = isLandscape,
                 resizeMode = resizeMode,
                 volume = volume,
                 showVolumeBar = showVolumeBar,
                 showSidebar = showSidebar,
-                onPlayPauseToggle = { if (player.isPlaying) player.pause() else player.play() },
+                onPlayPauseToggle = { controlActivity++; if (player.isPlaying) player.pause() else player.play() },
                 onBackClick = onBackClick,
                 onNextChannel = { viewModel.nextChannel() },
                 onPrevChannel = { viewModel.prevChannel() },
@@ -277,6 +314,8 @@ fun SidebarChannelItem(channel: Channel, isSelected: Boolean, onClick: () -> Uni
 @Composable
 fun PlayerControlsOverlay(
     channel: Channel?,
+    guide: ChannelGuide?,
+    live: Boolean,
     isPlaying: Boolean,
     isLandscape: Boolean,
     resizeMode: Int,
@@ -294,26 +333,14 @@ fun PlayerControlsOverlay(
     onToggleOrientation: () -> Unit,
     onToggleResizeMode: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.8f),
-                        Color.Transparent,
-                        Color.Transparent,
-                        Color.Black.copy(alpha = 0.8f)
-                    )
-                )
-            )
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         // 상단 컨트롤 바 최적화
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)))
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 8.dp)
                 .align(Alignment.TopCenter), 
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -333,7 +360,7 @@ fun PlayerControlsOverlay(
                 Icon(
                     imageVector = if (channel?.isFavorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = stringResource(R.string.player_favorites),
-                    tint = if (channel?.isFavorite == true) Color.Red else Color.White
+                    tint = if (channel?.isFavorite == true) Color(0xFFA5B4FC) else Color.White
                 )
             }
 
@@ -393,10 +420,8 @@ fun PlayerControlsOverlay(
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(16.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color.Black.copy(alpha = 0.6f))
-                .padding(20.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))))
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -413,7 +438,8 @@ fun PlayerControlsOverlay(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = channel?.category ?: "", 
+                        text = listOfNotNull(channel?.country, channel?.category)
+                            .filter { it.isNotBlank() }.distinct().joinToString(" · "),
                         color = Color.White.copy(alpha = 0.7f), 
                         fontSize = 13.sp
                     )
@@ -437,12 +463,9 @@ fun PlayerControlsOverlay(
                 }
             }
             
-            Spacer(modifier = Modifier.height(12.dp))
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.White.copy(alpha = 0.2f)
-            )
+            if (live) Text(stringResource(R.string.player_live), color = Color(0xFFEF4444),
+                style = MaterialTheme.typography.labelMedium)
+            if (guide != null) ProgrammeDetails(guide, Color.White)
         }
     }
 }

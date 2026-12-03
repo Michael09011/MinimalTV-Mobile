@@ -23,8 +23,8 @@ android {
         applicationId = "com.example.minimaltv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.3"
+        versionCode = 4
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -42,11 +42,15 @@ android {
         }
     }
 
+    val hasReleaseSigning = rootProject.file("master key.jks").isFile &&
+        listOf("signing.store.password", "signing.key.alias", "signing.key.password")
+            .all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+
     buildTypes {
         release {
             isMinifyEnabled = true // 코드 압축 및 최적화 활성화
             isShrinkResources = true // 미사용 리소스 제거
-            signingConfig = signingConfigs.getByName("release") // 자동 서명 적용
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
@@ -105,6 +109,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }

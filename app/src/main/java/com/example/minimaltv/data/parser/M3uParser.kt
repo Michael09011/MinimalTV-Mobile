@@ -6,6 +6,15 @@ object M3uParser {
     private val extinf = Regex("""^#EXTINF:((?:[^",]|"[^"]*")*),(.*)$""")
     private val attribute = Regex("""([\w-]+)="([^"]*)"""")
 
+    fun epgUrl(content: String, baseUrl: String?): String? {
+        val header = content.lineSequence().firstOrNull()?.trim().orEmpty()
+        if (!header.startsWith("#EXTM3U", ignoreCase = true)) return null
+        return attribute.findAll(header)
+            .filter { it.groupValues[1].lowercase() in setOf("url-tvg", "x-tvg-url") }
+            .flatMap { it.groupValues[2].split(',').asSequence() }
+            .firstNotNullOfOrNull { PlaylistParser.httpUrl(it, baseUrl) }
+    }
+
     fun parse(content: String, playlistId: String, baseUrl: String? = null): List<Channel> {
         val channels = mutableListOf<Channel>()
         var name = ""

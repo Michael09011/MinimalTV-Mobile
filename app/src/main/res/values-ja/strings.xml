@@ -102,4 +102,26 @@
     <string name="channel_featured">注目</string>
     <string name="channel_details">チャンネル情報</string>
     <string name="channel_epg_identifier">EPG ID %1$s</string>
+    <string name="epg_section">番組表とデータ</string>
+    <string name="epg_sources">番組表のソース</string>
+    <string name="epg_no_source">番組表URLなし</string>
+    <string name="epg_refresh">番組表を更新</string>
+    <string name="epg_loading">番組表を取得中</string>
+    <string name="epg_failed">番組表を取得できませんでした</string>
+    <string name="epg_updated">最終更新 %1$s</string>
+    <string name="epg_source_hint">プレイリストごとのURLを編集または手動更新します</string>
+    <string name="epg_url_optional">EPG URL（任意）</string>
+    <string name="epg_invalid_url">有効なHTTPまたはHTTPSアドレスを入力してください</string>
+    <string name="epg_next">次 %1$s · %2$s</string>
+    <string name="epg_time_range">%1$s–%2$s</string>
+    <string name="player_live">LIVE</string>
+    <string name="favorites_view_mode">リストとグリッドを切り替え</string>
+    <string name="favorites_empty_text">お気に入りがありません</string>
+    <string name="favorites_no_match">一致するチャンネルがありません</string>
+    <string name="playlist_search">プレイリストを検索</string>
+    <string name="epg_interval">番組表の自動更新間隔</string>
+    <string name="epg_manual">手動更新</string>
+    <string name="epg_interval_hours">表示中は%1$d時間ごと</string>
+    <string name="player_stream_error">ストリームを再生できません</string>
+    <string name="player_retry">再試行</string>
 </resources>

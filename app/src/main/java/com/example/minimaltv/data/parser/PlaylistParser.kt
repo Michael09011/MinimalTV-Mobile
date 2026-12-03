@@ -11,7 +11,7 @@ import java.util.UUID
 
 data class StreamOption(val name: String, val quality: String, val url: String, val type: String)
 
-data class PlaylistParseResult(val channels: List<Channel>, val failed: Int)
+data class PlaylistParseResult(val channels: List<Channel>, val failed: Int, val epgUrl: String? = null)
 
 object PlaylistParser {
     private val hlsTypes = setOf("hls", "m3u8", "application/vnd.apple.mpegurl", "application/x-mpegurl")
@@ -21,7 +21,7 @@ object PlaylistParser {
         if (!text.startsWith("{") && !text.startsWith("[")) {
             val channels = M3uParser.parse(text, playlistId, baseUrl)
             require(channels.isNotEmpty()) { "No valid playlist channels" }
-            return PlaylistParseResult(channels, 0)
+            return PlaylistParseResult(channels, 0, M3uParser.epgUrl(text, baseUrl))
         }
 
         val tokenizer = JSONTokener(text)
@@ -54,6 +54,7 @@ object PlaylistParser {
                 streamType = row.text("stream_type", "streamType").lowercase(Locale.ROOT)
                     .let { if (it in hlsTypes) "hls" else it },
                 tvgId = tvgId,
+                tvgName = row.text("tvg_name", "tvgName"),
                 number = number,
                 country = row.text("country"),
                 description = row.text("description"),
@@ -64,7 +65,8 @@ object PlaylistParser {
             )
         }.distinctBy { it.id }
         require(channels.isNotEmpty()) { "No valid playlist channels" }
-        return PlaylistParseResult(channels, entries.length() - channels.size)
+        return PlaylistParseResult(channels, entries.length() - channels.size,
+            root?.text("epg_url", "epgUrl", "xmltv_url")?.let { httpUrl(it, baseUrl) })
     }
 
     private fun aliases(row: JSONObject, name: String): JSONArray {
