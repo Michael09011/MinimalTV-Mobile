@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -30,7 +29,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.example.minimaltv.R
 import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.data.parser.PlaylistParser
@@ -211,34 +209,27 @@ fun ChannelListItem(channel: Channel, onClick: (Channel) -> Unit, onFavoriteTogg
         channel.country.isNotBlank() || channel.tvgId.isNotBlank() || channel.live == true ||
         channel.featured == true || (channel.currentProgram?.isNotBlank() == true && channel.category.isNotBlank())
     val alternatives = remember(channel.alternativesJson) { PlaylistParser.alternatives(channel) }
-    val context = LocalContext.current
-    val logoRequest = remember(context, channel.thumbnail) {
-        ImageRequest.Builder(context)
-            .data(channel.thumbnail)
-            .crossfade(true)
-            .size(160)
-            .build()
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = playable) { onClick(channel) }
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
-            model = logoRequest,
+            model = channel.thumbnail,
             contentDescription = null,
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .size(40.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(4.dp),
             contentScale = ContentScale.Fit,
             error = painterResource(id = android.R.drawable.ic_menu_gallery),
             placeholder = painterResource(id = android.R.drawable.ic_menu_gallery)
         )
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = channel.name,

@@ -6,19 +6,26 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -102,28 +109,45 @@ fun MainScreen(tvViewModel: TvViewModel) {
             val showBottomBar = items.any { it.route == currentRoute }
             
             if (showBottomBar) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
-                    tonalElevation = 0.dp
-                ) {
-                    items.forEach { screen ->
-                        NavigationBarItem(
-                            icon = { Icon(screen.icon, contentDescription = null) },
-                            label = { Text(stringResource(screen.titleResId)) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary
-                            ),
-                            selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true,
-                            onClick = {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(NavigationBarDefaults.windowInsets)
+                            .selectableGroup(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items.forEach { screen ->
+                            val selected = navBackStackEntry?.destination?.hierarchy?.any {
+                                it.route == screen.route
+                            } == true
+                            val tint = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 56.dp)
+                                    .selectable(selected = selected, role = Role.Tab) {
+                                        navController.navigate(screen.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                            ) {
+                                Icon(screen.icon, contentDescription = null, tint = tint)
+                                Text(
+                                    stringResource(screen.titleResId),
+                                    color = tint,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -132,9 +156,14 @@ fun MainScreen(tvViewModel: TvViewModel) {
         NavHost(
             navController = navController,
             startDestination = Screen.Playlist.route,
+            popEnterTransition = {
+                if (initialState.destination.route == Screen.Player.route) EnterTransition.None
+                else fadeIn(tween(700))
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(if (currentRoute == Screen.Player.route) PaddingValues(0.dp) else innerPadding)
+                .consumeWindowInsets(if (currentRoute == Screen.Player.route) PaddingValues(0.dp) else innerPadding)
         ) {
             composable(Screen.Playlist.route) {
                 LaunchedEffect(Unit) {
@@ -217,7 +246,7 @@ fun MainScreen(tvViewModel: TvViewModel) {
             composable(Screen.Settings.route) {
                 SettingsScreen(viewModel = tvViewModel)
             }
-            composable(Screen.Player.route) {
+            composable(Screen.Player.route, popExitTransition = { ExitTransition.None }) {
                 VideoPlayerScreen(
                     viewModel = tvViewModel,
                     onBackClick = { navController.popBackStack() }

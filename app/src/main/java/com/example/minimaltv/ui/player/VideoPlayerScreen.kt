@@ -3,13 +3,18 @@ package com.example.minimaltv.ui.player
 import com.example.minimaltv.data.ChannelGuide
 import com.example.minimaltv.ui.channel.ProgrammeDetails
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.view.WindowManager
 import androidx.annotation.OptIn
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -34,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,6 +86,27 @@ fun VideoPlayerScreen(
     var showSidebar by remember { mutableStateOf(false) }
     var volume by remember { mutableStateOf(player.volume) }
     var showVolumeBar by remember { mutableStateOf(false) }
+
+    val exitFade = remember(player) { Animatable(0f) }
+    val exitScope = rememberCoroutineScope()
+    val navigateBack by rememberUpdatedState(onBackClick)
+    var exiting by remember(player) { mutableStateOf(false) }
+    val requestExit: () -> Unit = {
+        if (!exiting) {
+            exiting = true
+            exitScope.launch {
+                val startingVolume = player.volume
+                // Fade a curtain above the video surface; fading PlayerView itself can flash.
+                exitFade.animateTo(1f, tween(durationMillis = 220, easing = LinearEasing)) {
+                    player.volume = startingVolume * (1f - value)
+                }
+                player.volume = 0f
+                player.pause()
+                navigateBack()
+            }
+        }
+    }
+    BackHandler(onBack = requestExit)
     
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     
@@ -240,7 +268,7 @@ fun VideoPlayerScreen(
                 showVolumeBar = showVolumeBar,
                 showSidebar = showSidebar,
                 onPlayPauseToggle = { controlActivity++; if (player.isPlaying) player.pause() else player.play() },
-                onBackClick = onBackClick,
+                onBackClick = requestExit,
                 onNextChannel = { viewModel.nextChannel() },
                 onPrevChannel = { viewModel.prevChannel() },
                 onFavoriteToggle = { channel?.let { viewModel.toggleFavorite(it) } },
@@ -267,6 +295,20 @@ fun VideoPlayerScreen(
                         else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 }
+            )
+        }
+        if (exiting) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = exitFade.value))
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        }
+                    }
             )
         }
     }
