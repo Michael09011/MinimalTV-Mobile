@@ -1,0 +1,22 @@
+<resources>
+    <string name="tv_app_name">Minimal TV</string>
+    <string name="tv_sources">재생 목록</string>
+    <string name="tv_channels">채널</string>
+    <string name="tv_favorites">즐겨찾기</string>
+    <string name="tv_add_source">재생 목록 추가</string>
+    <string name="tv_refresh">재생 목록 새로고침</string>
+    <string name="tv_source_count">채널 %d개</string>
+    <string name="tv_empty">왼쪽에서 재생 목록을 선택하거나 M3U / JSON 주소를 추가해 줘.</string>
+    <string name="tv_no_channels">표시할 채널이 없어.</string>
+    <string name="tv_loading_channels">채널 불러오는 중…</string>
+    <string name="tv_controls">확인  재생     길게 확인  즐겨찾기     뒤로  재생 목록</string>
+    <string name="tv_player_controls">확인  채널 정보     뒤로  채널 목록</string>
+    <string name="tv_buffering">연결 중…</string>
+    <string name="tv_play_error">재생할 수 없어 (%1$s). 확인을 눌러 다시 시도하거나 뒤로 나가 줘.</string>
+    <string name="tv_playlist_name">재생 목록 이름</string>
+    <string name="tv_playlist_url">M3U / JSON 주소</string>
+    <string name="tv_epg_url">XMLTV 주소 (선택)</string>
+    <string name="tv_bad_url">올바른 HTTP 또는 HTTPS 주소를 입력해 줘.</string>
+    <string name="tv_added_favorite">즐겨찾기에 추가했어.</string>
+    <string name="tv_removed_favorite">즐겨찾기에서 뺐어.</string>
+</resources>

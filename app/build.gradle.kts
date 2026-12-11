@@ -32,6 +32,16 @@ android {
         }
     }
 
+    flavorDimensions += "device"
+    productFlavors {
+        create("mobile") { dimension = "device" }
+        create("tv") {
+            dimension = "device"
+            applicationIdSuffix = ".tv"
+            versionNameSuffix = "-tv.1"
+        }
+    }
+
     signingConfigs {
         create("release") {
             // 프로젝트 루트에 있는 'master key.jks' 파일을 사용
