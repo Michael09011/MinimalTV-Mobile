@@ -19,3 +19,13 @@ adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 ```
 
 On the Mi TV Stick 4K: start from the TV launcher, import your own URL, navigate without a mouse, favorite a channel, play a known H.264 stream and then a known HEVC/HLS stream, then press up/down in playback and Back to confirm focus lands on the newly tuned channel. Then start playback and exit with Home; sound should stop. Return to the app and repeat after standby. The preview does not claim device-specific decoder, network, audio or remote verification prior to this test.
+
+## Optional Live Channels input (experimental)
+
+On TVs with a working legacy Live Channels app, first import a source into Minimal TV Preview.
+In Live Channels select Channel sources → Minimal TV · Live Channels, choose one playlist
+(up to 150 playable channels) and confirm. The same setup can be opened from the Minimal TV sidebar.
+Re-run setup to export refreshed channels or pick another source; remove the exported channels there to opt out.
+Only this input's rows are changed. The legacy TV app determines whether they appear.
+Program-guide sync into Live Channels and recording are not included; EPG inside Minimal TV is unchanged.
+Test on a compatible set with known playable streams; Google TV's home-screen Live tab is not a target.

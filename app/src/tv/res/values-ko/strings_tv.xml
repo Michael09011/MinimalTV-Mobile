@@ -9,8 +9,8 @@
     <string name="tv_empty">왼쪽에서 재생 목록을 선택하거나 M3U / JSON 주소를 추가해 줘.</string>
     <string name="tv_no_channels">표시할 채널이 없어.</string>
     <string name="tv_loading_channels">채널 불러오는 중…</string>
-    <string name="tv_controls">확인  재생     길게 확인  즐겨찾기     뒤로  재생 목록</string>
-    <string name="tv_player_controls">↑/↓  채널 전환     확인  채널 정보     뒤로  채널 목록</string>
+    <string name="tv_controls">확인: 재생   ·   길게 확인: 즐겨찾기   ·   뒤로: 재생 목록</string>
+    <string name="tv_player_controls">↑/↓: 채널 전환   ·   확인: 채널 정보   ·   뒤로: 채널 목록</string>
     <string name="tv_buffering">연결 중…</string>
     <string name="tv_play_error">재생할 수 없어 (%1$s). 확인을 눌러 다시 시도하거나 뒤로 나가 줘.</string>
     <string name="tv_playlist_name">재생 목록 이름</string>
@@ -19,4 +19,12 @@
     <string name="tv_bad_url">올바른 HTTP 또는 HTTPS 주소를 입력해 줘.</string>
     <string name="tv_added_favorite">즐겨찾기에 추가했어.</string>
     <string name="tv_removed_favorite">즐겨찾기에서 뺐어.</string>
+    <string name="tv_live_input_label">Minimal TV · 라이브 채널 연동</string>
+    <string name="tv_live_remove">내보낸 채널 제거</string>
+    <string name="tv_live_remove_confirm">Minimal TV가 Live Channels로 내보낸 채널만 제거할까?</string>
+    <string name="tv_live_export_confirm">“%1$s” 목록을 Live Channels로 보낼까? Minimal TV가 이전에 내보낸 채널만 교체돼.</string>
+    <string name="tv_live_empty">재생 가능한 채널이 없어. Minimal TV에서 먼저 재생 목록을 추가해 줘.</string>
+    <string name="tv_live_limit">재생 가능한 채널이 %d개 이하인 목록을 골라 줘.</string>
+    <string name="tv_live_synced">Live Channels에 채널 %d개를 내보냈어.</string>
+    <string name="tv_live_error">이 TV에서 Live Channels를 갱신하지 못했어.</string>
 </resources>

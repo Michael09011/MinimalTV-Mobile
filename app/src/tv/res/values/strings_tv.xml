@@ -9,8 +9,8 @@
     <string name="tv_empty">Choose a playlist on the left, or add an M3U / JSON URL.</string>
     <string name="tv_no_channels">No channels to show.</string>
     <string name="tv_loading_channels">Loading channels…</string>
-    <string name="tv_controls">OK  Play     Hold OK  Favorite     Back  Sources</string>
-    <string name="tv_player_controls">↑/↓  Change channel     OK  Info     Back  Channel list</string>
+    <string name="tv_controls">OK: Play   ·   Hold OK: Favorite   ·   Back: Sources</string>
+    <string name="tv_player_controls">↑/↓: Change channel   ·   OK: Info   ·   Back: Channel list</string>
     <string name="tv_buffering">Connecting…</string>
     <string name="tv_play_error">Unable to play this stream (%1$s). Press OK to retry or Back to return.</string>
     <string name="tv_playlist_name">Playlist name</string>
@@ -19,4 +19,12 @@
     <string name="tv_bad_url">Enter a valid HTTP or HTTPS URL.</string>
     <string name="tv_added_favorite">Added to Favorites</string>
     <string name="tv_removed_favorite">Removed from Favorites</string>
+    <string name="tv_live_input_label">Minimal TV · Live Channels</string>
+    <string name="tv_live_remove">Remove exported channels</string>
+    <string name="tv_live_remove_confirm">Remove only the channels Minimal TV exported to Live Channels?</string>
+    <string name="tv_live_export_confirm">Export “%1$s” to Live Channels? This replaces any existing channels exported by Minimal TV only.</string>
+    <string name="tv_live_empty">No playable channels. Add a playlist in Minimal TV first.</string>
+    <string name="tv_live_limit">Choose a playlist with %d playable channels or fewer.</string>
+    <string name="tv_live_synced">Live Channels: %d channels exported.</string>
+    <string name="tv_live_error">Could not update Live Channels on this TV.</string>
 </resources>

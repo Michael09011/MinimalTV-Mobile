@@ -3,8 +3,17 @@
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.faketouch" android:required="false" />
+    <uses-feature android:name="android.software.live_tv" android:required="false" />
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <application android:banner="@drawable/mtv_banner" android:label="${tvLauncherLabel}"
         tools:replace="android:label">
+        <service android:name=".tv.MinimalLiveInputService" android:label="@string/tv_live_input_label"
+            android:permission="android.permission.BIND_TV_INPUT" android:exported="true">
+            <intent-filter><action android:name="android.media.tv.TvInputService" /></intent-filter>
+            <meta-data android:name="android.media.tv.input" android:resource="@xml/minimal_live_input" />
+        </service>
+        <activity android:name=".tv.LiveInputSetupActivity" android:exported="true"
+            android:theme="@style/Theme.AppCompat" />
         <activity android:name=".MainActivity" tools:node="remove" />
         <activity android:name=".tv.TvActivity" android:exported="true"
             android:screenOrientation="landscape">

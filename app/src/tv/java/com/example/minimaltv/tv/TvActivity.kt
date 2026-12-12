@@ -1,6 +1,7 @@
 package com.example.minimaltv.tv
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -171,6 +172,7 @@ class TvActivity : AppCompatActivity() {
             when (val id = sourceRows.rows.getOrNull(index)?.id) {
                 ADD -> addPlaylist()
                 REFRESH -> model.refreshAllPlaylists()
+                LIVE_INPUT -> startActivity(Intent(this, LiveInputSetupActivity::class.java))
                 null -> Unit
                 else -> chooseSource(id)
             }
@@ -214,6 +216,7 @@ class TvActivity : AppCompatActivity() {
         rows += playlists.map { ShelfRow(it.id, it.name, getString(R.string.tv_source_count, it.channelCount)) }
         rows += ShelfRow(ADD, getString(R.string.tv_add_source))
         rows += ShelfRow(REFRESH, getString(R.string.tv_refresh))
+        rows += ShelfRow(LIVE_INPUT, getString(R.string.tv_live_input_label))
         sourceRows.replace(rows)
         if (sources.hasFocus()) sources.setSelection(rowIndex(previous, rows.map { it.id }))
     }
@@ -463,7 +466,9 @@ class TvActivity : AppCompatActivity() {
         divider = null
         dividerHeight = dp(3)
         selector = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), rounded(FOCUS, dp(10)))
+            addState(intArrayOf(android.R.attr.state_focused), rounded(FOCUS, dp(10)).apply {
+                setStroke(dp(2), 0xff8abcff.toInt())
+            })
             addState(intArrayOf(android.R.attr.state_pressed), rounded(FOCUS, dp(10)))
             addState(intArrayOf(), rounded(0x00386de5, dp(10)))
         }
@@ -530,9 +535,10 @@ class TvActivity : AppCompatActivity() {
         const val FAVORITES = ":favorites"
         const val ADD = ":add"
         const val REFRESH = ":refresh"
+        const val LIVE_INPUT = ":live-input"
         val BACKGROUND = 0xff0b1324.toInt()
         val SECONDARY = 0xffaec4e5.toInt()
-        val FOCUS = 0xff2855ab.toInt()
+        val FOCUS = 0xff223a60.toInt()
         val SELECT_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
     }
 }
