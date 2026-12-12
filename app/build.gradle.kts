@@ -24,8 +24,8 @@ android {
         manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.5"
+        versionCode = 6
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -59,8 +59,8 @@ android {
                 parallelTv -> ".tv.remote"
                 else -> ".tv"
             }
-            versionNameSuffix = if (dualPreview) "-tv.dual.1" else "-tv.3"
-            if (dualPreview) ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            versionNameSuffix = "-tv"
+            ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             manifestPlaceholders["tvLauncherLabel"] = when {
                 dualPreview -> "Minimal TV Dual"
                 stableTv -> "Minimal TV Stability"
