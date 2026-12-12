@@ -1,7 +1,7 @@
 name: Android TV preview
 on:
   push:
-    branches: [tv/mi-stick-4k, tv/mi-stick-4k-remote, tv/mi-stick-4k-stability]
+    branches: [tv/mi-stick-4k, tv/mi-stick-4k-remote, tv/mi-stick-4k-stability, tv/mi-stick-4k-dual]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +35,7 @@ jobs:
           args=()
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-remote ]; then args+=(-PparallelTvPreview=true); fi
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-stability ]; then args+=(-PstableTvPreview=true); fi
+          if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-dual ]; then args+=(-PdualEnginePreview=true); fi
           ./gradlew --no-daemon --project-cache-dir "$RUNNER_TEMP/mtv-gradle" "${args[@]}" :app:testTvDebugUnitTest :app:testMobileDebugUnitTest :app:assembleTvDebug :app:assembleMobileDebug
       - name: Verify TV APK signature and package name
         run: |
@@ -44,24 +45,39 @@ jobs:
           expected=com.example.minimaltv.tv.debug
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-remote ]; then expected=com.example.minimaltv.tv.remote.debug; fi
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-stability ]; then expected=com.example.minimaltv.tv.stability.debug; fi
+          if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-dual ]; then expected=com.example.minimaltv.tv.dual.debug; fi
           actual=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
           test "$actual" = "$expected"
+      - name: Check LibVLC libraries in ARM preview APKs
+        if: github.ref_name == 'tv/mi-stick-4k-dual'
+        run: |
+          for variant in tv mobile; do
+            apk="app/build/outputs/apk/$variant/debug/app-$variant-debug.apk"
+            unzip -Z1 "$apk" > "$RUNNER_TEMP/$variant.entries"
+            for abi in arm64-v8a armeabi-v7a; do
+              grep -Fx "lib/$abi/libvlc.so" "$RUNNER_TEMP/$variant.entries"
+              grep -Fx "lib/$abi/libvlcjni.so" "$RUNNER_TEMP/$variant.entries"
+            done
+            grep -Fx 'assets/licenses/LGPL-2.1.txt' "$RUNNER_TEMP/$variant.entries"
+          done
       - name: Publish installable TV APK
         uses: actions/upload-artifact@v4
         with:
           name: MinimalTV-AndroidTV-preview
           path: app/build/outputs/apk/tv/debug/app-tv-debug.apk
           if-no-files-found: error
-      - name: Verify and upload standalone mobile test APK
-        if: github.ref_name == 'tv/mi-stick-4k-stability'
+      - name: Verify standalone mobile test APK
+        if: github.ref_name == 'tv/mi-stick-4k-stability' || github.ref_name == 'tv/mi-stick-4k-dual'
         run: |
           apk=app/build/outputs/apk/mobile/debug/app-mobile-debug.apk
           tools="$ANDROID_HOME/build-tools/34.0.0"
           "$tools/apksigner" verify "$apk"
           actual=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
-          test "$actual" = "com.example.minimaltv.mobile.stability.debug"
+          expected=com.example.minimaltv.mobile.stability.debug
+          if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-dual ]; then expected=com.example.minimaltv.mobile.dual.debug; fi
+          test "$actual" = "$expected"
       - name: Publish mobile stability APK
-        if: github.ref_name == 'tv/mi-stick-4k-stability'
+        if: github.ref_name == 'tv/mi-stick-4k-stability' || github.ref_name == 'tv/mi-stick-4k-dual'
         uses: actions/upload-artifact@v4
         with:
           name: MinimalTV-AndroidMobile-stability

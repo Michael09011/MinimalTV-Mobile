@@ -14,6 +14,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.SurfaceView
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.BaseAdapter
@@ -44,6 +45,12 @@ import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.data.model.Playlist
 import com.example.minimaltv.data.parser.PlaylistParser
 import com.example.minimaltv.player.ExoPlayerManager
+import com.example.minimaltv.player.AlternatePlayer
+import com.example.minimaltv.player.AlternateState
+import com.example.minimaltv.player.alternateEngineEnabled
+import com.example.minimaltv.player.setAlternateEngineEnabled
+import com.example.minimaltv.player.shouldSwitchToVlc
+import com.example.minimaltv.player.PlaybackRetryResult
 import com.example.minimaltv.player.PlaybackRecovery
 import com.example.minimaltv.player.PlaybackDiagnostics
 import com.example.minimaltv.player.PLAYBACK_RETRY_LIMIT
@@ -70,6 +77,9 @@ class TvActivity : AppCompatActivity() {
     private var pendingChannelFocus = false
     private var player: ExoPlayerManager? = null
     private var playerView: PlayerView? = null
+    private var vlcSurface: SurfaceView? = null
+    private val alternate by lazy { AlternatePlayer(this) }
+    private var usingVlc = false
     private var videoLayer: FrameLayout? = null
     private var overlay: TextView? = null
     private var playbackMessage: String? = null
@@ -180,6 +190,10 @@ class TvActivity : AppCompatActivity() {
                 REFRESH -> model.refreshAllPlaylists()
                 LIVE_INPUT -> startActivity(Intent(this, LiveInputSetupActivity::class.java))
                 DIAGNOSTICS -> showDiagnostics()
+                ENGINE -> {
+                    setAlternateEngineEnabled(this, !alternateEngineEnabled(this))
+                    updateSources()
+                }
                 null -> Unit
                 else -> chooseSource(id)
             }
@@ -225,6 +239,8 @@ class TvActivity : AppCompatActivity() {
         rows += ShelfRow(REFRESH, getString(R.string.tv_refresh))
         rows += ShelfRow(LIVE_INPUT, getString(R.string.tv_live_input_label))
         rows += ShelfRow(DIAGNOSTICS, getString(R.string.tv_diagnostics))
+        rows += ShelfRow(ENGINE, getString(R.string.settings_alternate_engine),
+            getString(if (alternateEngineEnabled(this)) R.string.tv_engine_on else R.string.tv_engine_off))
         sourceRows.replace(rows)
         if (sources.hasFocus()) sources.setSelection(rowIndex(previous, rows.map { it.id }))
     }
@@ -356,6 +372,10 @@ class TvActivity : AppCompatActivity() {
         }
         val content = PlayerView(this).apply { useController = false }
         layer.addView(content, FrameLayout.LayoutParams(-1, -1))
+        vlcSurface = alternate.surfaceView(this).apply {
+            visibility = View.GONE
+            layer.addView(this, FrameLayout.LayoutParams(-1, -1))
+        }
         val label = text("", 18f).apply {
             setPadding(dp(20), dp(14), dp(20), dp(14))
             background = rounded(0xee111c31.toInt(), dp(11))
@@ -378,18 +398,49 @@ class TvActivity : AppCompatActivity() {
         content.player = engine
         engine.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
-                if (player !== manager || playbackFailed || reconnecting) return
+                if (player !== manager || playbackFailed || reconnecting || usingVlc) return
                 buffering = state == Player.STATE_BUFFERING
                 playbackMessage = if (buffering) getString(R.string.tv_buffering) else null
                 showOverlay()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (player === manager) recovery.onIsPlayingChanged(isPlaying)
+                if (player === manager && !usingVlc) recovery.onIsPlayingChanged(isPlaying)
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 if (player !== manager) return
                 val channel = playing ?: return
+                if (usingVlc) return
+                if (shouldSwitchToVlc(this@TvActivity, error, tried = false)) {
+                    recovery.reset()
+                    usingVlc = true
+                    reconnecting = false
+                    buffering = true
+                    playbackFailed = false
+                    playbackMessage = getString(R.string.player_using_vlc)
+                    PlaybackDiagnostics.save(this@TvActivity, "preview", error, PlaybackRetryResult(null, null, 0))
+                    engine.stop()
+                    engine.clearVideoSurface()
+                    content.visibility = View.GONE
+                    vlcSurface?.visibility = View.VISIBLE
+                    showOverlay()
+                    alternate.play(channel.streamUrl, true) { state ->
+                        if (usingVlc && playing?.id == channel.id) {
+                            when (state) {
+                                AlternateState.BUFFERING -> buffering = true
+                                AlternateState.VIDEO -> { buffering = false; playbackMessage = null }
+                                AlternateState.ERROR -> {
+                                    playbackFailed = true
+                                    buffering = false
+                                    playbackMessage = getString(R.string.tv_play_error, "LibVLC")
+                                }
+                                else -> Unit
+                            }
+                            showOverlay()
+                        }
+                    }
+                    return
+                }
                 val result = recovery.afterError(error) {
                     if (player === manager && playing?.id == channel.id) tune(channel, resetRecovery = false)
                 }
@@ -409,6 +460,12 @@ class TvActivity : AppCompatActivity() {
     private fun tune(channel: Channel, resetRecovery: Boolean = true) {
         val manager = player ?: return
         if (resetRecovery) recovery.reset()
+        alternate.clear()
+        usingVlc = false
+        vlcSurface?.visibility = View.GONE
+        playerView?.visibility = View.VISIBLE
+        val holderView = playerView?.videoSurfaceView as? SurfaceView
+        if (holderView != null) (playerView?.player as? androidx.media3.exoplayer.ExoPlayer)?.setVideoSurfaceView(holderView)
         reconnecting = false
         resumeChannelId = channel.id
         playing = channel
@@ -432,7 +489,7 @@ class TvActivity : AppCompatActivity() {
         val channelNumber = playbackShelf.indexOfFirst { it.id == channel.id } + 1
         val programme = model.guide.value[channel.id]?.current?.title
         val title = if (channelNumber > 0) "$channelNumber. ${channel.name}" else channel.name
-        label.text = listOfNotNull(title, programme, playbackMessage ?: getString(R.string.tv_player_controls))
+        label.text = listOfNotNull(if (usingVlc) "$title · LibVLC" else title, programme, playbackMessage ?: getString(R.string.tv_player_controls))
             .joinToString("\n")
         label.visibility = View.VISIBLE
         if (!buffering && !playbackFailed) label.postDelayed(hideOverlay, 2_800)
@@ -461,6 +518,9 @@ class TvActivity : AppCompatActivity() {
     private fun closePlayback(restoreFocus: Boolean) {
         val layer = videoLayer ?: return
         recovery.reset()
+        alternate.clear()
+        usingVlc = false
+        vlcSurface = null
         overlay?.removeCallbacks(hideOverlay)
         playerView?.player = null
         val manager = player
@@ -569,6 +629,7 @@ class TvActivity : AppCompatActivity() {
         const val REFRESH = ":refresh"
         const val LIVE_INPUT = ":live-input"
         const val DIAGNOSTICS = ":diagnostics"
+        const val ENGINE = ":engine"
         val BACKGROUND = 0xff0b1324.toInt()
         val SECONDARY = 0xffaec4e5.toInt()
         val FOCUS = 0xff223a60.toInt()

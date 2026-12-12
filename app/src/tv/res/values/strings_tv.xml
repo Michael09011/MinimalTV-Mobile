@@ -30,4 +30,6 @@
     <string name="tv_diagnostics">Playback diagnostics</string>
     <string name="tv_no_diagnostics">No recorded error.</string>
     <string name="tv_reconnecting">Reconnecting… %1$d/%2$d</string>
+    <string name="tv_engine_on">On · LibVLC fallback</string>
+    <string name="tv_engine_off">Off · Media3 only</string>
 </resources>

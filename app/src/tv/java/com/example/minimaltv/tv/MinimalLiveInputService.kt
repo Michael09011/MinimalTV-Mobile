@@ -11,6 +11,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.example.minimaltv.data.local.AppDatabase
 import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.player.ExoPlayerManager
+import com.example.minimaltv.player.AlternatePlayer
+import com.example.minimaltv.player.AlternateState
+import com.example.minimaltv.player.shouldSwitchToVlc
+import com.example.minimaltv.player.PlaybackRetryResult
 import com.example.minimaltv.player.PlaybackRecovery
 import com.example.minimaltv.player.PlaybackDiagnostics
 import com.example.minimaltv.player.tvLoadControl
@@ -36,10 +40,17 @@ class MinimalLiveInputService : TvInputService() {
         private var volume = 1f
         private var active = false
         private val recovery = PlaybackRecovery()
+        private val alternate = AlternatePlayer(context)
+        private var usingVlc = false
+        private var videoWidth = 0
+        private var videoHeight = 0
 
         override fun onTune(channelUri: Uri): Boolean {
             tuneJob?.cancel()
             recovery.reset()
+            alternate.clear()
+            alternate.bind(null)
+            usingVlc = false
             selectedChannel = null
             active = false
             engine?.stop()
@@ -60,16 +71,33 @@ class MinimalLiveInputService : TvInputService() {
                         engine = it
                         it.addListener(object : Player.Listener {
                             override fun onRenderedFirstFrame() {
-                                if (active) notifyVideoAvailable()
+                                if (active && !usingVlc) notifyVideoAvailable()
                             }
 
                             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                                recovery.onIsPlayingChanged(isPlaying)
+                                if (!usingVlc) recovery.onIsPlayingChanged(isPlaying)
                             }
 
                             override fun onPlayerError(error: PlaybackException) {
-                                if (!active) return
+                                if (!active || usingVlc) return
                                 val current = selectedChannel ?: return
+                                if (shouldSwitchToVlc(context, error, tried = false)) {
+                                    recovery.reset()
+                                    usingVlc = true
+                                    engine?.stop()
+                                    engine?.clearVideoSurface()
+                                    notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
+                                    PlaybackDiagnostics.save(context, "live_channels", error, PlaybackRetryResult(null, null, 0))
+                                    alternate.setVolume(volume)
+                                    alternate.bind(surface, videoWidth, videoHeight)
+                                    alternate.play(current.streamUrl, true) { state ->
+                                        if (usingVlc && active && selectedChannel?.id == current.id) {
+                                            if (state == AlternateState.VIDEO) notifyVideoAvailable()
+                                            if (state == AlternateState.ERROR) unavailable()
+                                        }
+                                    }
+                                    return
+                                }
                                 val result = recovery.afterError(error) {
                                     if (active && selectedChannel?.id == current.id) startStream(current)
                                 }
@@ -105,6 +133,10 @@ class MinimalLiveInputService : TvInputService() {
 
         override fun onSetSurface(surface: Surface?): Boolean {
             this.surface = surface
+            if (usingVlc) {
+                alternate.bind(surface, videoWidth, videoHeight)
+                return true
+            }
             engine?.apply {
                 setVideoSurface(surface)
                 if (surface == null) pause() else if (active) play()
@@ -112,15 +144,25 @@ class MinimalLiveInputService : TvInputService() {
             return true
         }
 
+        override fun onSurfaceChanged(format: Int, width: Int, height: Int) {
+            videoWidth = width
+            videoHeight = height
+            if (usingVlc) alternate.bind(surface, width, height)
+        }
+
         override fun onSetStreamVolume(volume: Float) {
             this.volume = volume.coerceIn(0f, 1f)
             engine?.volume = this.volume
+            alternate.setVolume(this.volume)
         }
 
         override fun onSetCaptionEnabled(enabled: Boolean) = Unit
 
         override fun onRelease() {
             recovery.reset()
+            alternate.clear()
+            alternate.bind(null)
+            usingVlc = false
             selectedChannel = null
             active = false
             scope.cancel()

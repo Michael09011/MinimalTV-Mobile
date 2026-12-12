@@ -43,3 +43,16 @@ Playback diagnostics stores only the last timestamp and error/HTTP code per mode
 locally on the TV. The companion mobile test APK installs alongside the original app and shares the bounded
 retry rules while using a lower buffer target. Neither test APK inherits playlists from
 other installations. No private stream URLs are stored in the diagnostic record.
+
+## Dual-engine test (mobile, TV and the legacy Live Channels input)
+
+The dual branch makes a separate **Minimal TV Dual** installation for each platform.
+Media3 is still first. After the specific HEVC/HLS sample-queue exception or a
+decoder failure, it releases its output and tries embedded LibVLC once. Regular
+HTTP errors stay on the bounded network retry policy and never trigger an engine
+switch. Switch off automatic engine fallback in mobile playback settings or the
+TV left menu to compare Media3 alone; the TV setting includes Live Channels.
+Mobile hardware preference is hardware first or software first; a second
+decoder can be tried if initialization fails. LibVLC requests hardware without
+forcing it, allowing native decoder selection to fall back. This does not
+promise recovery from every mid-stream hardware failure.

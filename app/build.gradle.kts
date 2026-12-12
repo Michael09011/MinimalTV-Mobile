@@ -33,13 +33,19 @@ android {
         }
     }
 
+    val dualPreview = providers.gradleProperty("dualEnginePreview").orNull == "true"
     val stableTv = providers.gradleProperty("stableTvPreview").orNull == "true"
     val parallelTv = providers.gradleProperty("parallelTvPreview").orNull == "true"
     flavorDimensions += "device"
     productFlavors {
         create("mobile") {
             dimension = "device"
-            if (stableTv) {
+            if (dualPreview) {
+                applicationIdSuffix = ".mobile.dual"
+                versionNameSuffix = "-dual.1"
+                manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV Dual"
+                ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            } else if (stableTv) {
                 applicationIdSuffix = ".mobile.stability"
                 versionNameSuffix = "-stability.1"
                 manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV Stability"
@@ -48,12 +54,15 @@ android {
         create("tv") {
             dimension = "device"
             applicationIdSuffix = when {
+                dualPreview -> ".tv.dual"
                 stableTv -> ".tv.stability"
                 parallelTv -> ".tv.remote"
                 else -> ".tv"
             }
-            versionNameSuffix = "-tv.3"
+            versionNameSuffix = if (dualPreview) "-tv.dual.1" else "-tv.3"
+            if (dualPreview) ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             manifestPlaceholders["tvLauncherLabel"] = when {
+                dualPreview -> "Minimal TV Dual"
                 stableTv -> "Minimal TV Stability"
                 parallelTv -> "Minimal TV Preview"
                 else -> "@string/tv_app_name"
@@ -106,6 +115,7 @@ android {
 }
 
 dependencies {
+    implementation("org.videolan.android:libvlc-all:3.7.8")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

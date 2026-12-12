@@ -60,7 +60,7 @@
     <string name="settings_theme_dark">다크 모드</string>
     <string name="settings_playback">재생 및 성능</string>
     <string name="settings_hw_accel">하드웨어 가속</string>
-    <string name="settings_hw_accel_desc">재생 성능 향상을 위해 GPU를 사용합니다.</string>
+    <string name="settings_hw_accel_desc">하드웨어 우선 사용. 초기화가 실패하면 사용 가능한 디코더를 시도합니다.</string>
     <string name="settings_epg">EPG 정보 표시</string>
     <string name="settings_epg_desc">채널 목록과 플레이어에 방송 편성 정보를 표시합니다.</string>
     <string name="settings_epg_source">EPG 소스 설정</string>
@@ -125,4 +125,7 @@
     <string name="player_stream_error">스트림을 재생할 수 없습니다</string>
     <string name="player_retry">다시 시도</string>
     <string name="player_reconnecting">재연결 중… %1$d/%2$d</string>
+    <string name="settings_alternate_engine">자동 엔진 전환</string>
+    <string name="settings_alternate_engine_desc">Media3에서 영상 읽기나 디코더 오류가 나면 LibVLC로 한 번 시도합니다.</string>
+    <string name="player_using_vlc">LibVLC로 전환 중…</string>
 </resources>

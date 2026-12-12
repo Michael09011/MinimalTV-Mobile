@@ -30,4 +30,6 @@
     <string name="tv_diagnostics">재생 진단</string>
     <string name="tv_no_diagnostics">기록된 오류 없음</string>
     <string name="tv_reconnecting">재연결 중… %1$d/%2$d</string>
+    <string name="tv_engine_on">켜짐 · LibVLC 보조 재생</string>
+    <string name="tv_engine_off">꺼짐 · Media3만 사용</string>
 </resources>

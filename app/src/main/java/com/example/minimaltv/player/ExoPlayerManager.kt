@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.datasource.DefaultDataSource
@@ -15,6 +16,12 @@ class ExoPlayerManager(private val context: Context) {
 
     fun initializePlayer(hardwareAcceleration: Boolean = true, loadControl: LoadControl? = null): ExoPlayer {
         val renderersFactory = DefaultRenderersFactory(context)
+            .setEnableDecoderFallback(true)
+            .setMediaCodecSelector { mimeType, secure, tunneling ->
+                val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+                if (hardwareAcceleration) codecs.sortedByDescending { it.hardwareAccelerated }
+                else codecs.sortedByDescending { it.softwareOnly }
+            }
             .setExtensionRendererMode(
                 if (hardwareAcceleration) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER 
                 else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
