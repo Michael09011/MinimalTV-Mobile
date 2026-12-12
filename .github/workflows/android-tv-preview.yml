@@ -20,6 +20,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref_name != 'tv/mi-stick-4k-dual' }}
       - name: Prepare Android SDK
         run: |
           rm -f local.properties
@@ -35,7 +37,10 @@ jobs:
           args=()
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-remote ]; then args+=(-PparallelTvPreview=true); fi
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-stability ]; then args+=(-PstableTvPreview=true); fi
-          if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-dual ]; then args+=(-PdualEnginePreview=true); fi
+          if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-dual ]; then
+            export MTV_CI_CENTRAL_MIRROR=true
+            args+=(-PdualEnginePreview=true)
+          fi
           ./gradlew --no-daemon --project-cache-dir "$RUNNER_TEMP/mtv-gradle" "${args[@]}" :app:testTvDebugUnitTest :app:testMobileDebugUnitTest :app:assembleTvDebug :app:assembleMobileDebug
       - name: Verify TV APK signature and package name
         run: |
