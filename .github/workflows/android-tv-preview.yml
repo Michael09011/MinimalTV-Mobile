@@ -33,6 +33,15 @@ jobs:
           args=()
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-remote ]; then args+=(-PparallelTvPreview=true); fi
           ./gradlew --no-daemon --project-cache-dir "$RUNNER_TEMP/mtv-gradle" "${args[@]}" :app:testTvDebugUnitTest :app:assembleTvDebug :app:assembleMobileDebug
+      - name: Verify TV APK signature and package name
+        run: |
+          apk=app/build/outputs/apk/tv/debug/app-tv-debug.apk
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" verify "$apk"
+          expected=com.example.minimaltv.tv.debug
+          if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-remote ]; then expected=com.example.minimaltv.tv.remote.debug; fi
+          actual=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          test "$actual" = "$expected"
       - name: Publish installable TV APK
         uses: actions/upload-artifact@v4
         with:
