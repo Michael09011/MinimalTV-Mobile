@@ -60,7 +60,7 @@
     <string name="settings_theme_dark">ダークモード</string>
     <string name="settings_playback">再生とパフォーマンス</string>
     <string name="settings_hw_accel">ハードウェアアクセラレーション</string>
-    <string name="settings_hw_accel_desc">再生パフォーマンス向上のためにGPUを使用します。</string>
+    <string name="settings_hw_accel_desc">ハードウェアを優先し、初期化に失敗した場合は利用可能なデコーダーを試します。</string>
     <string name="settings_epg">EPG情報の表示</string>
     <string name="settings_epg_desc">チャンネルリストとプレイヤーに番組情報を表示します。</string>
     <string name="settings_epg_source">EPGソース設定</string>
@@ -124,4 +124,8 @@
     <string name="epg_interval_hours">表示中は%1$d時間ごと</string>
     <string name="player_stream_error">ストリームを再生できません</string>
     <string name="player_retry">再試行</string>
+    <string name="player_reconnecting">再接続中… %1$d/%2$d</string>
+    <string name="settings_alternate_engine">再生エンジンの自動切替</string>
+    <string name="settings_alternate_engine_desc">Media3の映像読み込みやデコーダーのエラー時に、LibVLCを一度試します。</string>
+    <string name="player_using_vlc">LibVLCに切り替え中…</string>
 </resources>

@@ -17,6 +17,7 @@ class SettingsManager(context: Context) {
     private val prefs = context.getSharedPreferences("minimal_tv_settings", Context.MODE_PRIVATE)
 
     var isHardwareAccelerationEnabled = mutableStateOf(prefs.getBoolean("hw_accel", true))
+    var isAlternateEngineEnabled = mutableStateOf(prefs.getBoolean("alternate_engine", true))
     var isEpgEnabled = mutableStateOf(prefs.getBoolean("epg_enabled", true))
     var epgUrl = mutableStateOf(prefs.getString("epg_url", "") ?: "")
     var selectedLanguage = mutableStateOf(prefs.getString("app_language", "ko") ?: "ko")
@@ -33,6 +34,11 @@ class SettingsManager(context: Context) {
     fun setHardwareAcceleration(enabled: Boolean) {
         isHardwareAccelerationEnabled.value = enabled
         prefs.edit().putBoolean("hw_accel", enabled).apply()
+    }
+
+    fun setAlternateEngine(enabled: Boolean) {
+        isAlternateEngineEnabled.value = enabled
+        prefs.edit().putBoolean("alternate_engine", enabled).apply()
     }
 
     fun setEpgEnabled(enabled: Boolean) {
