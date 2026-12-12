@@ -72,6 +72,8 @@ class TvActivity : AppCompatActivity() {
     private var playing: Channel? = null
     private var playbackShelf: List<Channel> = emptyList()
     private var playbackFailed = false
+    private var reconnecting = false
+    private val recovery = TvPlaybackRecovery()
     private var buffering = true
     private var playlists: List<Playlist> = emptyList()
     private val hideOverlay = Runnable {
@@ -173,6 +175,7 @@ class TvActivity : AppCompatActivity() {
                 ADD -> addPlaylist()
                 REFRESH -> model.refreshAllPlaylists()
                 LIVE_INPUT -> startActivity(Intent(this, LiveInputSetupActivity::class.java))
+                DIAGNOSTICS -> showDiagnostics()
                 null -> Unit
                 else -> chooseSource(id)
             }
@@ -217,6 +220,7 @@ class TvActivity : AppCompatActivity() {
         rows += ShelfRow(ADD, getString(R.string.tv_add_source))
         rows += ShelfRow(REFRESH, getString(R.string.tv_refresh))
         rows += ShelfRow(LIVE_INPUT, getString(R.string.tv_live_input_label))
+        rows += ShelfRow(DIAGNOSTICS, getString(R.string.tv_diagnostics))
         sourceRows.replace(rows)
         if (sources.hasFocus()) sources.setSelection(rowIndex(previous, rows.map { it.id }))
     }
@@ -329,6 +333,15 @@ class TvActivity : AppCompatActivity() {
             }
     }
 
+    private fun showDiagnostics() {
+        val empty = getString(R.string.tv_no_diagnostics)
+        val standalone = TvPlaybackDiagnostics.read(this, "preview") ?: empty
+        val external = TvPlaybackDiagnostics.read(this, "live_channels") ?: empty
+        AlertDialog.Builder(this).setTitle(R.string.tv_diagnostics)
+            .setMessage("Minimal TV\n$standalone\n\nLive Channels\n$external")
+            .setPositiveButton(android.R.string.ok, null).show()
+    }
+
     private fun startPlayback(channel: Channel) {
         if (channel.streamUrl.isBlank() || videoLayer != null) return
         playbackShelf = channelRows.rows.mapNotNull { it.channel }.filter { it.streamUrl.isNotBlank() }
@@ -357,28 +370,42 @@ class TvActivity : AppCompatActivity() {
         setImmersive()
         val manager = ExoPlayerManager(this)
         player = manager
-        val engine = manager.initializePlayer()
+        val engine = manager.initializePlayer(loadControl = tvLoadControl())
         content.player = engine
         engine.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
-                if (player !== manager || playbackFailed) return
+                if (player !== manager || playbackFailed || reconnecting) return
                 buffering = state == Player.STATE_BUFFERING
                 playbackMessage = if (buffering) getString(R.string.tv_buffering) else null
                 showOverlay()
             }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (player === manager) recovery.onIsPlayingChanged(isPlaying)
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 if (player !== manager) return
-                playbackFailed = true
-                buffering = false
-                playbackMessage = getString(R.string.tv_play_error, error.errorCodeName)
+                val channel = playing ?: return
+                val result = recovery.afterError(error) {
+                    if (player === manager && playing?.id == channel.id) tune(channel, resetRecovery = false)
+                }
+                TvPlaybackDiagnostics.save(this@TvActivity, "preview", error, result)
+                val errorLabel = error.errorCodeName + (result.httpStatus?.let { " · HTTP $it" } ?: "")
+                reconnecting = result.delayMs != null
+                playbackFailed = !reconnecting
+                buffering = reconnecting
+                playbackMessage = if (reconnecting) getString(R.string.tv_reconnecting, result.attempt, TV_RETRY_LIMIT)
+                    else getString(R.string.tv_play_error, errorLabel)
                 showOverlay()
             }
         })
         tune(channel)
     }
 
-    private fun tune(channel: Channel) {
+    private fun tune(channel: Channel, resetRecovery: Boolean = true) {
         val manager = player ?: return
+        if (resetRecovery) recovery.reset()
+        reconnecting = false
         resumeChannelId = channel.id
         playing = channel
         buffering = true
@@ -391,7 +418,7 @@ class TvActivity : AppCompatActivity() {
 
     private fun switchChannel(direction: Int) {
         val index = adjacentChannelIndex(playing?.id, playbackShelf.map { it.id }, direction)
-        playbackShelf.getOrNull(index)?.let(::tune)
+        playbackShelf.getOrNull(index)?.let { tune(it) }
     }
 
     private fun showOverlay() {
@@ -418,7 +445,7 @@ class TvActivity : AppCompatActivity() {
                 // Consume both halves of the key press; a held button does not cycle endlessly.
                 if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                     if (direction != null) switchChannel(direction)
-                    else if (playbackFailed) playing?.let(::tune)
+                    else if (playbackFailed) playing?.let { tune(it) }
                     else showOverlay()
                 }
                 return true
@@ -429,6 +456,7 @@ class TvActivity : AppCompatActivity() {
 
     private fun closePlayback(restoreFocus: Boolean) {
         val layer = videoLayer ?: return
+        recovery.reset()
         overlay?.removeCallbacks(hideOverlay)
         playerView?.player = null
         val manager = player
@@ -536,6 +564,7 @@ class TvActivity : AppCompatActivity() {
         const val ADD = ":add"
         const val REFRESH = ":refresh"
         const val LIVE_INPUT = ":live-input"
+        const val DIAGNOSTICS = ":diagnostics"
         val BACKGROUND = 0xff0b1324.toInt()
         val SECONDARY = 0xffaec4e5.toInt()
         val FOCUS = 0xff223a60.toInt()

@@ -27,4 +27,7 @@
     <string name="tv_live_limit">재생 가능한 채널이 %d개 이하인 목록을 골라 줘.</string>
     <string name="tv_live_synced">Live Channels에 채널 %d개를 내보냈어.</string>
     <string name="tv_live_error">이 TV에서 Live Channels를 갱신하지 못했어.</string>
+    <string name="tv_diagnostics">재생 진단</string>
+    <string name="tv_no_diagnostics">기록된 오류 없음</string>
+    <string name="tv_reconnecting">재연결 중… %1$d/%2$d</string>
 </resources>

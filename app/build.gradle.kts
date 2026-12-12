@@ -32,15 +32,24 @@ android {
         }
     }
 
+    val stableTv = providers.gradleProperty("stableTvPreview").orNull == "true"
     val parallelTv = providers.gradleProperty("parallelTvPreview").orNull == "true"
     flavorDimensions += "device"
     productFlavors {
         create("mobile") { dimension = "device" }
         create("tv") {
             dimension = "device"
-            applicationIdSuffix = if (parallelTv) ".tv.remote" else ".tv"
-            versionNameSuffix = "-tv.2"
-            manifestPlaceholders["tvLauncherLabel"] = if (parallelTv) "Minimal TV Preview" else "@string/tv_app_name"
+            applicationIdSuffix = when {
+                stableTv -> ".tv.stability"
+                parallelTv -> ".tv.remote"
+                else -> ".tv"
+            }
+            versionNameSuffix = "-tv.3"
+            manifestPlaceholders["tvLauncherLabel"] = when {
+                stableTv -> "Minimal TV Stability"
+                parallelTv -> "Minimal TV Preview"
+                else -> "@string/tv_app_name"
+            }
         }
     }
 

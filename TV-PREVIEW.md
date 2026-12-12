@@ -29,3 +29,15 @@ Re-run setup to export refreshed channels or pick another source; remove the exp
 Only this input's rows are changed. The legacy TV app determines whether they appear.
 Program-guide sync into Live Channels and recording are not included; EPG inside Minimal TV is unchanged.
 Test on a compatible set with known playable streams; Google TV's home-screen Live tab is not a target.
+
+## Playback stability trial
+
+The stability branch installs alongside the old previews as **Minimal TV Stability**.
+The TV player and optional Live Channels input use the same TV-only buffer settings
+and retry transient network/server/live-window failures at most three times before
+stopping. HTTP 429 backs off and honors a valid Retry-After header; long server
+cooldowns do not keep a pending retry alive. Leaving or changing channels cancels
+the old retry. Firmware/media decoder errors are not auto-retried. A network
+interruption test should verify that playback resumes or ends cleanly in both modes.
+Playback diagnostics stores only the last timestamp and error/HTTP code per mode,
+locally on the TV. Mobile player settings are unchanged.

@@ -27,4 +27,7 @@
     <string name="tv_live_limit">Choose a playlist with %d playable channels or fewer.</string>
     <string name="tv_live_synced">Live Channels: %d channels exported.</string>
     <string name="tv_live_error">Could not update Live Channels on this TV.</string>
+    <string name="tv_diagnostics">Playback diagnostics</string>
+    <string name="tv_no_diagnostics">No recorded error.</string>
+    <string name="tv_reconnecting">Reconnecting… %1$d/%2$d</string>
 </resources>
