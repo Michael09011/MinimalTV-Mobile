@@ -35,7 +35,7 @@ jobs:
           args=()
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-remote ]; then args+=(-PparallelTvPreview=true); fi
           if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-stability ]; then args+=(-PstableTvPreview=true); fi
-          ./gradlew --no-daemon --project-cache-dir "$RUNNER_TEMP/mtv-gradle" "${args[@]}" :app:testTvDebugUnitTest :app:assembleTvDebug :app:assembleMobileDebug
+          ./gradlew --no-daemon --project-cache-dir "$RUNNER_TEMP/mtv-gradle" "${args[@]}" :app:testTvDebugUnitTest :app:testMobileDebugUnitTest :app:assembleTvDebug :app:assembleMobileDebug
       - name: Verify TV APK signature and package name
         run: |
           apk=app/build/outputs/apk/tv/debug/app-tv-debug.apk
@@ -51,4 +51,19 @@ jobs:
         with:
           name: MinimalTV-AndroidTV-preview
           path: app/build/outputs/apk/tv/debug/app-tv-debug.apk
+          if-no-files-found: error
+      - name: Verify and upload standalone mobile test APK
+        if: github.ref_name == 'tv/mi-stick-4k-stability'
+        run: |
+          apk=app/build/outputs/apk/mobile/debug/app-mobile-debug.apk
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/apksigner" verify "$apk"
+          actual=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          test "$actual" = "com.example.minimaltv.mobile.stability.debug"
+      - name: Publish mobile stability APK
+        if: github.ref_name == 'tv/mi-stick-4k-stability'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinimalTV-AndroidMobile-stability
+          path: app/build/outputs/apk/mobile/debug/app-mobile-debug.apk
           if-no-files-found: error

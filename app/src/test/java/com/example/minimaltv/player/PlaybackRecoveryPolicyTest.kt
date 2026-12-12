@@ -1,10 +1,10 @@
-package com.example.minimaltv.tv
+package com.example.minimaltv.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class TvRecoveryPolicyTest {
+class PlaybackRecoveryPolicyTest {
     @Test fun retriesTransientErrorsWithBoundedBackoff() {
         assertEquals(1_500L, retryDelayMs(0, true, null, null))
         assertEquals(4_000L, retryDelayMs(1, true, null, null))

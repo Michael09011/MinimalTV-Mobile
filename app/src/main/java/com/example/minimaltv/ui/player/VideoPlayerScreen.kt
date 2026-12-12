@@ -53,6 +53,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.PlaybackException
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -60,6 +64,10 @@ import coil.request.ImageRequest
 import com.example.minimaltv.R
 import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.player.ExoPlayerManager
+import com.example.minimaltv.player.PlaybackRecovery
+import com.example.minimaltv.player.PlaybackDiagnostics
+import com.example.minimaltv.player.PLAYBACK_RETRY_LIMIT
+import com.example.minimaltv.player.mobileLoadControl
 import com.example.minimaltv.ui.TvViewModel
 
 @OptIn(UnstableApi::class)
@@ -75,7 +83,12 @@ fun VideoPlayerScreen(
     
     val context = LocalContext.current
     val exoPlayerManager = remember { ExoPlayerManager(context) }
-    val player = remember { exoPlayerManager.initializePlayer(hardwareAcceleration) }
+    val player = remember { exoPlayerManager.initializePlayer(hardwareAcceleration, mobileLoadControl()) }
+    val recovery = remember(player) { PlaybackRecovery() }
+    val currentChannel by rememberUpdatedState(channel)
+    var reconnectAttempt by remember { mutableIntStateOf(0) }
+    var playbackErrorLabel by remember { mutableStateOf<String?>(null) }
+    var retryAllowed by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf(false) }
@@ -94,6 +107,7 @@ fun VideoPlayerScreen(
     val requestExit: () -> Unit = {
         if (!exiting) {
             exiting = true
+            recovery.reset()
             exitScope.launch {
                 val startingVolume = player.volume
                 // Fade a curtain above the video surface; fading PlayerView itself can flash.
@@ -135,17 +149,60 @@ fun VideoPlayerScreen(
         }
     }
 
+    DisposableEffect(activity) {
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+        retryAllowed = lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> retryAllowed = true
+                Lifecycle.Event.ON_STOP -> {
+                    retryAllowed = false
+                    recovery.reset()
+                    reconnectAttempt = 0
+                    playbackError = player.playerError != null
+                }
+                else -> Unit
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) {
                 live = player.isCurrentMediaItemLive
                 buffering = player.playbackState == androidx.media3.common.Player.STATE_BUFFERING
-                playbackError = player.playerError != null
+                playbackError = player.playerError != null && reconnectAttempt == 0
             }
-            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+                recovery.onIsPlayingChanged(playing)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (exiting || !retryAllowed) return
+                val failed = currentChannel ?: return
+                val result = recovery.afterError(error) {
+                    val selected = currentChannel
+                    if (!exiting && retryAllowed && selected != null && selected.id == failed.id &&
+                        selected.streamUrl == failed.streamUrl && selected.streamType == failed.streamType) {
+                        reconnectAttempt = 0
+                        exoPlayerManager.play(failed.streamUrl, failed.streamType)
+                    }
+                }
+                PlaybackDiagnostics.save(context, "mobile", error, result)
+                playbackErrorLabel = error.errorCodeName + (result.httpStatus?.let { " · HTTP $it" } ?: "")
+                reconnectAttempt = if (result.delayMs != null) result.attempt else 0
+                playbackError = reconnectAttempt == 0
+            }
         }
         player.addListener(listener)
-        onDispose { player.removeListener(listener) }
+        onDispose {
+            recovery.reset()
+            player.removeListener(listener)
+        }
     }
 
     DisposableEffect(Unit) {
@@ -176,7 +233,10 @@ fun VideoPlayerScreen(
         }
     }
 
-    LaunchedEffect(channel?.streamUrl, channel?.streamType) {
+    LaunchedEffect(channel?.id, channel?.streamUrl, channel?.streamType) {
+        recovery.reset()
+        reconnectAttempt = 0
+        playbackErrorLabel = null
         channel?.let { exoPlayerManager.play(it.streamUrl, it.streamType) }
     }
 
@@ -199,14 +259,22 @@ fun VideoPlayerScreen(
                 )
         )
 
-        if (buffering && !playbackError) {
+        if (reconnectAttempt > 0) {
+            Surface(modifier = Modifier.align(Alignment.Center), shape = RoundedCornerShape(12.dp)) {
+                Text(stringResource(R.string.player_reconnecting, reconnectAttempt, PLAYBACK_RETRY_LIMIT),
+                    modifier = Modifier.padding(16.dp))
+            }
+        } else if (buffering && !playbackError) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).size(36.dp))
         }
         if (playbackError) {
             Surface(modifier = Modifier.align(Alignment.Center), shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.player_stream_error))
+                    playbackErrorLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     TextButton(onClick = {
+                        recovery.reset()
+                        reconnectAttempt = 0
                         channel?.let { exoPlayerManager.play(it.streamUrl, it.streamType) }
                         showControls = true
                     }) { Text(stringResource(R.string.player_retry)) }

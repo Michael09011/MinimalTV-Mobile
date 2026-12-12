@@ -124,4 +124,5 @@
     <string name="epg_interval_hours">表示中は%1$d時間ごと</string>
     <string name="player_stream_error">ストリームを再生できません</string>
     <string name="player_retry">再試行</string>
+    <string name="player_reconnecting">再接続中… %1$d/%2$d</string>
 </resources>

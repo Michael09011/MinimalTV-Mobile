@@ -44,6 +44,10 @@ import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.data.model.Playlist
 import com.example.minimaltv.data.parser.PlaylistParser
 import com.example.minimaltv.player.ExoPlayerManager
+import com.example.minimaltv.player.PlaybackRecovery
+import com.example.minimaltv.player.PlaybackDiagnostics
+import com.example.minimaltv.player.PLAYBACK_RETRY_LIMIT
+import com.example.minimaltv.player.tvLoadControl
 import com.example.minimaltv.ui.TvViewModel
 import com.example.minimaltv.ui.favorites.FavoritesViewModel
 import kotlinx.coroutines.flow.collect
@@ -73,7 +77,7 @@ class TvActivity : AppCompatActivity() {
     private var playbackShelf: List<Channel> = emptyList()
     private var playbackFailed = false
     private var reconnecting = false
-    private val recovery = TvPlaybackRecovery()
+    private val recovery = PlaybackRecovery()
     private var buffering = true
     private var playlists: List<Playlist> = emptyList()
     private val hideOverlay = Runnable {
@@ -335,8 +339,8 @@ class TvActivity : AppCompatActivity() {
 
     private fun showDiagnostics() {
         val empty = getString(R.string.tv_no_diagnostics)
-        val standalone = TvPlaybackDiagnostics.read(this, "preview") ?: empty
-        val external = TvPlaybackDiagnostics.read(this, "live_channels") ?: empty
+        val standalone = PlaybackDiagnostics.read(this, "preview") ?: empty
+        val external = PlaybackDiagnostics.read(this, "live_channels") ?: empty
         AlertDialog.Builder(this).setTitle(R.string.tv_diagnostics)
             .setMessage("Minimal TV\n$standalone\n\nLive Channels\n$external")
             .setPositiveButton(android.R.string.ok, null).show()
@@ -389,12 +393,12 @@ class TvActivity : AppCompatActivity() {
                 val result = recovery.afterError(error) {
                     if (player === manager && playing?.id == channel.id) tune(channel, resetRecovery = false)
                 }
-                TvPlaybackDiagnostics.save(this@TvActivity, "preview", error, result)
+                PlaybackDiagnostics.save(this@TvActivity, "preview", error, result)
                 val errorLabel = error.errorCodeName + (result.httpStatus?.let { " · HTTP $it" } ?: "")
                 reconnecting = result.delayMs != null
                 playbackFailed = !reconnecting
                 buffering = reconnecting
-                playbackMessage = if (reconnecting) getString(R.string.tv_reconnecting, result.attempt, TV_RETRY_LIMIT)
+                playbackMessage = if (reconnecting) getString(R.string.tv_reconnecting, result.attempt, PLAYBACK_RETRY_LIMIT)
                     else getString(R.string.tv_play_error, errorLabel)
                 showOverlay()
             }

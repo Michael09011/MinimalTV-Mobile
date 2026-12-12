@@ -11,6 +11,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.example.minimaltv.data.local.AppDatabase
 import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.player.ExoPlayerManager
+import com.example.minimaltv.player.PlaybackRecovery
+import com.example.minimaltv.player.PlaybackDiagnostics
+import com.example.minimaltv.player.tvLoadControl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +35,7 @@ class MinimalLiveInputService : TvInputService() {
         private var selectedChannel: Channel? = null
         private var volume = 1f
         private var active = false
-        private val recovery = TvPlaybackRecovery()
+        private val recovery = PlaybackRecovery()
 
         override fun onTune(channelUri: Uri): Boolean {
             tuneJob?.cancel()
@@ -70,7 +73,7 @@ class MinimalLiveInputService : TvInputService() {
                                 val result = recovery.afterError(error) {
                                     if (active && selectedChannel?.id == current.id) startStream(current)
                                 }
-                                TvPlaybackDiagnostics.save(context, "live_channels", error, result)
+                                PlaybackDiagnostics.save(context, "live_channels", error, result)
                                 if (result.delayMs != null) notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
                                 else unavailable()
                             }

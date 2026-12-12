@@ -124,4 +124,5 @@
     <string name="epg_interval_hours">사용 중 %1$d시간마다</string>
     <string name="player_stream_error">스트림을 재생할 수 없습니다</string>
     <string name="player_retry">다시 시도</string>
+    <string name="player_reconnecting">재연결 중… %1$d/%2$d</string>
 </resources>

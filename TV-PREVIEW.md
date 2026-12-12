@@ -40,4 +40,6 @@ cooldowns do not keep a pending retry alive. Leaving or changing channels cancel
 the old retry. Firmware/media decoder errors are not auto-retried. A network
 interruption test should verify that playback resumes or ends cleanly in both modes.
 Playback diagnostics stores only the last timestamp and error/HTTP code per mode,
-locally on the TV. Mobile player settings are unchanged.
+locally on the TV. The companion mobile test APK installs alongside the original app and shares the bounded
+retry rules while using a lower buffer target. Neither test APK inherits playlists from
+other installations. No private stream URLs are stored in the diagnostic record.

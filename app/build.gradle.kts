@@ -21,6 +21,7 @@ android {
 
     defaultConfig {
         applicationId = "com.example.minimaltv"
+        manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV"
         minSdk = 26
         targetSdk = 35
         versionCode = 5
@@ -36,7 +37,14 @@ android {
     val parallelTv = providers.gradleProperty("parallelTvPreview").orNull == "true"
     flavorDimensions += "device"
     productFlavors {
-        create("mobile") { dimension = "device" }
+        create("mobile") {
+            dimension = "device"
+            if (stableTv) {
+                applicationIdSuffix = ".mobile.stability"
+                versionNameSuffix = "-stability.1"
+                manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV Stability"
+            }
+        }
         create("tv") {
             dimension = "device"
             applicationIdSuffix = when {

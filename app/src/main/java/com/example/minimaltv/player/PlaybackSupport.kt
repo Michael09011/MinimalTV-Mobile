@@ -1,4 +1,4 @@
-package com.example.minimaltv.tv
+package com.example.minimaltv.player
 
 import android.content.Context
 import android.os.Handler
@@ -17,7 +17,13 @@ internal fun tvLoadControl(): DefaultLoadControl = DefaultLoadControl.Builder()
     .setPrioritizeTimeOverSizeThresholds(false)
     .build()
 
-internal class TvPlaybackRecovery {
+@OptIn(UnstableApi::class)
+internal fun mobileLoadControl(): DefaultLoadControl = DefaultLoadControl.Builder()
+    .setBufferDurationsMs(20_000, 40_000, 2_500, 6_000)
+    .setPrioritizeTimeOverSizeThresholds(false)
+    .build()
+
+internal class PlaybackRecovery {
     private val handler = Handler(Looper.getMainLooper())
     private var attempts = 0
     private val stable = Runnable { attempts = 0 }
@@ -36,7 +42,7 @@ internal class TvPlaybackRecovery {
     }
 
     @OptIn(UnstableApi::class)
-    fun afterError(error: PlaybackException, retry: () -> Unit): TvRetryResult {
+    fun afterError(error: PlaybackException, retry: () -> Unit): PlaybackRetryResult {
         handler.removeCallbacks(stable)
         pending?.let(handler::removeCallbacks)
         pending = null
@@ -51,20 +57,20 @@ internal class TvPlaybackRecovery {
             PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
         )
         val delay = retryDelayMs(attempts, temporary, status, parseRetryAfterMs(retryAfter, System.currentTimeMillis()))
-        if (delay == null) return TvRetryResult(null, status, attempts)
+        if (delay == null) return PlaybackRetryResult(null, status, attempts)
         attempts++
         val task = Runnable { pending = null; retry() }
         pending = task
         handler.postDelayed(task, delay)
-        return TvRetryResult(delay, status, attempts)
+        return PlaybackRetryResult(delay, status, attempts)
     }
 }
 
-internal data class TvRetryResult(val delayMs: Long?, val httpStatus: Int?, val attempt: Int)
+internal data class PlaybackRetryResult(val delayMs: Long?, val httpStatus: Int?, val attempt: Int)
 
-internal object TvPlaybackDiagnostics {
+internal object PlaybackDiagnostics {
     private const val FILE = "tv_playback_diagnostics"
-    fun save(context: Context, source: String, error: PlaybackException, retry: TvRetryResult) {
+    fun save(context: Context, source: String, error: PlaybackException, retry: PlaybackRetryResult) {
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val code = error.errorCodeName + (retry.httpStatus?.let { " · HTTP $it" } ?: "")
         prefs.edit().putString(source, code).putLong("${source}_time", System.currentTimeMillis()).apply()

@@ -1,13 +1,13 @@
-package com.example.minimaltv.tv
+package com.example.minimaltv.player
 
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-internal const val TV_RETRY_LIMIT = 3
+internal const val PLAYBACK_RETRY_LIMIT = 3
 
 /** Higher delays for repeated failures; never retry a server throttling request immediately. */
 internal fun retryDelayMs(attempt: Int, temporary: Boolean, status: Int?, retryAfterMs: Long?): Long? {
-    if (attempt !in 0 until TV_RETRY_LIMIT) return null
+    if (attempt !in 0 until PLAYBACK_RETRY_LIMIT) return null
     if (status != null && status !in setOf(408, 429, 500, 502, 503, 504)) return null
     if (!temporary && status == null) return null
     // Do not hold a TV session open waiting minutes or ignore an explicit server cooldown.
