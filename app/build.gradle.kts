@@ -23,8 +23,10 @@ android {
         applicationId = "com.example.minimaltv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.5"
+        versionCode = 6
+        versionName = "1.0.6"
+
+        ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -77,6 +79,7 @@ android {
 }
 
 dependencies {
+    implementation("org.videolan.android:libvlc-all:3.7.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

@@ -60,7 +60,7 @@
     <string name="settings_theme_dark">Dark Mode</string>
     <string name="settings_playback">Playback &amp; Performance</string>
     <string name="settings_hw_accel">Hardware Acceleration</string>
-    <string name="settings_hw_accel_desc">Uses GPU to improve playback performance.</string>
+    <string name="settings_hw_accel_desc">Prefer hardware. Try an available alternate decoder when initialization fails.</string>
     <string name="settings_epg">Show EPG Info</string>
     <string name="settings_epg_desc">Displays program info in channel list and player.</string>
     <string name="settings_epg_source">EPG Source Settings</string>
@@ -124,4 +124,8 @@
     <string name="epg_interval_hours">Every %1$d h while viewing</string>
     <string name="player_stream_error">Could not play this stream</string>
     <string name="player_retry">Retry</string>
+    <string name="player_reconnecting">Reconnecting… %1$d/%2$d</string>
+    <string name="settings_alternate_engine">Automatic playback engine fallback</string>
+    <string name="settings_alternate_engine_desc">Try LibVLC once when Media3 cannot read video or initialize/use its decoder.</string>
+    <string name="player_using_vlc">Switching to LibVLC…</string>
 </resources>

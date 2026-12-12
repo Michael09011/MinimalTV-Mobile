@@ -39,6 +39,9 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE playlistId = :playlistId")
     fun getChannelsByPlaylist(playlistId: String): Flow<List<Channel>>
 
+    @Query("SELECT * FROM channels WHERE id = :channelId")
+    suspend fun getChannel(channelId: String): Channel?
+
     @Query("SELECT * FROM channels WHERE playlistId = :playlistId")
     suspend fun getPlaylistSnapshot(playlistId: String): List<Channel>
 

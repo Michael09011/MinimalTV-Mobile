@@ -266,6 +266,13 @@ fun SettingsScreen(viewModel: TvViewModel) {
                     checked = settingsManager.isHardwareAccelerationEnabled.value,
                     onCheckedChange = { settingsManager.setHardwareAcceleration(it) }
                 )
+                SettingsToggleItem(
+                    title = stringResource(R.string.settings_alternate_engine),
+                    description = stringResource(R.string.settings_alternate_engine_desc),
+                    icon = Icons.Default.Sync,
+                    checked = settingsManager.isAlternateEngineEnabled.value,
+                    onCheckedChange = { settingsManager.setAlternateEngine(it) }
+                )
                 
                 SettingsNavigationItem(
                     title = stringResource(R.string.settings_update_interval),
