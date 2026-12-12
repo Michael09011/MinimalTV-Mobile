@@ -115,7 +115,7 @@ android {
 }
 
 dependencies {
-    implementation("org.videolan.android:libvlc-all:3.7.8")
+    implementation("org.videolan.android:libvlc-all:3.7.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

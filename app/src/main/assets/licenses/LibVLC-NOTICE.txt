@@ -1,13 +1,13 @@
 LibVLC for Android -- VideoLAN and contributors
 This application dynamically links the unmodified VideoLAN LibVLC Android
-3.7.8 AAR, org.videolan.android:libvlc-all:3.7.8, LGPL-2.1 as declared
+3.7.0 AAR, org.videolan.android:libvlc-all:3.7.0, LGPL-2.1 as declared
 by VideoLAN in the published POM. See LGPL-2.1.txt. Nothing in the app
 restricts modification of LibVLC or reverse engineering for debugging
 such modifications. Rebuild this app with a relinkable, ABI-compatible
 replacement AAR using the Gradle dependency in app/build.gradle.kts.
 
 Library artifact and published source archive:
-https://repo.maven.apache.org/maven2/org/videolan/android/libvlc-all/3.7.8/
+https://repo.maven.apache.org/maven2/org/videolan/android/libvlc-all/3.7.0/
 LibVLC Android library source and native build system:
 https://code.videolan.org/videolan/libvlcjni
 VLC and its third-party source and build information:
