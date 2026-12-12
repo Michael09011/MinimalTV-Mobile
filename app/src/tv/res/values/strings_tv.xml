@@ -10,7 +10,7 @@
     <string name="tv_no_channels">No channels to show.</string>
     <string name="tv_loading_channels">Loading channels…</string>
     <string name="tv_controls">OK  Play     Hold OK  Favorite     Back  Sources</string>
-    <string name="tv_player_controls">OK  Show channel info     Back  Channel list</string>
+    <string name="tv_player_controls">↑/↓  Change channel     OK  Info     Back  Channel list</string>
     <string name="tv_buffering">Connecting…</string>
     <string name="tv_play_error">Unable to play this stream (%1$s). Press OK to retry or Back to return.</string>
     <string name="tv_playlist_name">Playlist name</string>

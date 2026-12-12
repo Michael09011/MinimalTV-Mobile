@@ -3,7 +3,7 @@
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.faketouch" android:required="false" />
-    <application android:banner="@drawable/mtv_banner" android:label="@string/tv_app_name"
+    <application android:banner="@drawable/mtv_banner" android:label="${tvLauncherLabel}"
         tools:replace="android:label">
         <activity android:name=".MainActivity" tools:node="remove" />
         <activity android:name=".tv.TvActivity" android:exported="true"

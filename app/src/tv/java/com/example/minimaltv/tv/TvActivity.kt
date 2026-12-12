@@ -69,6 +69,7 @@ class TvActivity : AppCompatActivity() {
     private var overlay: TextView? = null
     private var playbackMessage: String? = null
     private var playing: Channel? = null
+    private var playbackShelf: List<Channel> = emptyList()
     private var playbackFailed = false
     private var buffering = true
     private var playlists: List<Playlist> = emptyList()
@@ -327,12 +328,7 @@ class TvActivity : AppCompatActivity() {
 
     private fun startPlayback(channel: Channel) {
         if (channel.streamUrl.isBlank() || videoLayer != null) return
-        resumeChannelId = channel.id
-        playing = channel
-        buffering = true
-        playbackFailed = false
-        playbackMessage = getString(R.string.tv_buffering)
-        model.selectChannel(channel, enableSidebar = false)
+        playbackShelf = channelRows.rows.mapNotNull { it.channel }.filter { it.streamUrl.isNotBlank() }
         val layer = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             isFocusable = true
@@ -375,29 +371,55 @@ class TvActivity : AppCompatActivity() {
                 showOverlay()
             }
         })
+        tune(channel)
+    }
+
+    private fun tune(channel: Channel) {
+        val manager = player ?: return
+        resumeChannelId = channel.id
+        playing = channel
+        buffering = true
+        playbackFailed = false
+        playbackMessage = getString(R.string.tv_buffering)
+        model.selectChannel(channel, enableSidebar = false)
         showOverlay()
         manager.play(channel.streamUrl, channel.streamType)
+    }
+
+    private fun switchChannel(direction: Int) {
+        val index = adjacentChannelIndex(playing?.id, playbackShelf.map { it.id }, direction)
+        playbackShelf.getOrNull(index)?.let(::tune)
     }
 
     private fun showOverlay() {
         val label = overlay ?: return
         val channel = playing ?: return
         label.removeCallbacks(hideOverlay)
-        label.text = channel.name + "\n" + (playbackMessage ?: getString(R.string.tv_player_controls))
+        val channelNumber = playbackShelf.indexOfFirst { it.id == channel.id } + 1
+        val programme = model.guide.value[channel.id]?.current?.title
+        val title = if (channelNumber > 0) "$channelNumber. ${channel.name}" else channel.name
+        label.text = listOfNotNull(title, programme, playbackMessage ?: getString(R.string.tv_player_controls))
+            .joinToString("\n")
         label.visibility = View.VISIBLE
         if (!buffering && !playbackFailed) label.postDelayed(hideOverlay, 2_800)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (videoLayer != null && event.keyCode in SELECT_KEYS) {
-            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
-                if (playbackFailed) {
-                    val channel = playing
-                    closePlayback(restoreFocus = false)
-                    channel?.let(::startPlayback)
-                } else showOverlay()
+        if (videoLayer != null) {
+            val direction = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_DOWN -> -1
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP -> 1
+                else -> null
             }
-            return true
+            if (direction != null || event.keyCode in SELECT_KEYS) {
+                // Consume both halves of the key press; a held button does not cycle endlessly.
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    if (direction != null) switchChannel(direction)
+                    else if (playbackFailed) playing?.let(::tune)
+                    else showOverlay()
+                }
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
@@ -414,6 +436,7 @@ class TvActivity : AppCompatActivity() {
         playerView = null
         overlay = null
         playing = null
+        playbackShelf = emptyList()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         browser.visibility = View.VISIBLE
         if (restoreFocus) browser.post { if (videoLayer == null && !isFinishing) focusChannel() }

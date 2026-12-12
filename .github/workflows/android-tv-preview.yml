@@ -1,7 +1,7 @@
 name: Android TV preview
 on:
   push:
-    branches: [tv/mi-stick-4k]
+    branches: [tv/mi-stick-4k, tv/mi-stick-4k-remote]
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,10 @@ jobs:
             "$manager" --sdk_root="$sdk" 'platforms;android-35' 'build-tools;34.0.0'
           fi
       - name: Test TV code and build preview
-        run: ./gradlew --no-daemon --project-cache-dir "$RUNNER_TEMP/mtv-gradle" :app:testTvDebugUnitTest :app:assembleTvDebug :app:assembleMobileDebug
+        run: |
+          args=()
+          if [ "$GITHUB_REF_NAME" = tv/mi-stick-4k-remote ]; then args+=(-PparallelTvPreview=true); fi
+          ./gradlew --no-daemon --project-cache-dir "$RUNNER_TEMP/mtv-gradle" "${args[@]}" :app:testTvDebugUnitTest :app:assembleTvDebug :app:assembleMobileDebug
       - name: Publish installable TV APK
         uses: actions/upload-artifact@v4
         with:

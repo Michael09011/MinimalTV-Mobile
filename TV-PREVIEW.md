@@ -4,8 +4,10 @@ Experimental TV-only flavor. The mobile main branch is not changed. The TV debug
 
 - Add an M3U or JSON URL and, optionally, an XMLTV guide URL under Add playlist. It uses the same parser, data store, and Media3 engine as the mobile app.
 - Pick a source on the left; press OK on a channel to play. Hold OK on a channel to toggle its favorite, or switch to the Favorites shelf. Left or Back returns to the sources.
-- In full-screen playback OK shows stream information (or retries a reported playback error). Back stops the stream and restores the last channel's focus. Leaving for Home stops playback as well.
+- In full-screen playback OK shows stream information (or retries a reported playback error). Up/down or the dedicated channel keys switch through the current source without leaving playback. Back stops the stream and focuses the most recently tuned channel. Leaving for Home stops playback as well.
 - This preview does not have mobile-style storage picking, playlist management beyond import/refresh, or a full guide grid. An existing phone install's playlists are not automatically imported.
+
+The separate remote-test build is installed as **Minimal TV Preview** (package `com.example.minimaltv.tv.remote.debug`). This keeps the original preview and its data untouched when the ephemeral CI signing certificate differs. Add a playlist URL again to test the separate app. Do not uninstall the original.
 
 ## Build and verify
 
@@ -16,4 +18,4 @@ Use JDK 17 and Android SDK Platform 35. If `local.properties` references a diffe
 adb install -r app/build/outputs/apk/tv/debug/app-tv-debug.apk
 ```
 
-On the Mi TV Stick 4K: start from the TV launcher, import your own URL, navigate without a mouse, favorite a channel, play a known H.264 stream and then a known HEVC/HLS stream, and press Back to confirm the same channel remains selected. Then start playback and exit with Home; sound should stop. Return to the app and repeat after standby. The preview does not claim device-specific decoder, network, audio or remote verification prior to this test.
+On the Mi TV Stick 4K: start from the TV launcher, import your own URL, navigate without a mouse, favorite a channel, play a known H.264 stream and then a known HEVC/HLS stream, then press up/down in playback and Back to confirm focus lands on the newly tuned channel. Then start playback and exit with Home; sound should stop. Return to the app and repeat after standby. The preview does not claim device-specific decoder, network, audio or remote verification prior to this test.
