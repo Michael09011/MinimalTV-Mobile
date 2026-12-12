@@ -20,11 +20,11 @@ internal class LiveInputChannels(private val context: Context) {
             TvContract.buildChannelsUriForInput(inputId),
             arrayOf(Channels._ID, Channels.COLUMN_INTERNAL_PROVIDER_DATA), null, null, null
         )?.use { rows ->
-            buildList {
-                while (rows.moveToNext()) {
-                    add(rows.getLong(0) to rows.getBlob(1)?.toString(Charsets.UTF_8))
-                }
+            val records = mutableListOf<Pair<Long, String?>>()
+            while (rows.moveToNext()) {
+                records.add(rows.getLong(0) to rows.getBlob(1)?.toString(Charsets.UTF_8))
             }
+            records
         } ?: error("TV channel provider unavailable")
 
         val retained = mutableSetOf<Long>()
