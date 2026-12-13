@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Verify build, test signing without publication, or publish the new main version"
+        description: "Verify build, test signing without publication, or check the publish guard"
         type: choice
         options: [verify, sign-check, publish]
         default: verify
@@ -79,12 +79,11 @@ jobs:
               sign=true
             fi
           fi
+          # Fail closed until native source and the distribution terms are resolved.
+          # Verify and non-public sign-check remain allowed without publication.
           if [[ "$publish" == true ]]; then
-            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" > /dev/null 2> "$RUNNER_TEMP/tag.err"; then
-              echo "Release tag already exists; refusing to replace it"
-              exit 1
-            fi
-            grep -Fq 'HTTP 404' "$RUNNER_TEMP/tag.err"
+            echo "::error::Android publication blocked: stock LibVLC 3.7.0 native source and licensing audit remains open (see THIRD_PARTY_NOTICES.md)."
+            exit 1
           fi
           printf 'version=%s\ncode=%s\nsign=%s\npublish=%s\n' "$version" "$code" "$sign" "$publish" >> "$GITHUB_OUTPUT"
       - name: Install pinned Android SDK tools
@@ -117,7 +116,7 @@ jobs:
           import sys
 
           unsigned = Path(sys.argv[1])
-          licenses = ("NOTICE.txt", "MIT-MinimalTV.txt", "Apache-2.0.txt", "LibVLC-NOTICE.txt", "LGPL-2.1.txt")
+          licenses = ("NOTICE.txt", "MIT-MinimalTV.txt", "Apache-2.0.txt", "LibVLC-NOTICE.txt", "LGPL-2.1.txt", "GPL-2.0.txt")
           source = Path("app/src/main/assets/licenses")
           for variant in ("Mobile", "AndroidTV"):
               with ZipFile(unsigned / (variant + ".apk")) as apk:

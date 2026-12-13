@@ -12,14 +12,39 @@ additional attribution files and checks the included texts in
 |---|---|
 | Published component | [`org.videolan.android:libvlc-all:3.7.0`](https://central.sonatype.com/artifact/org.videolan.android/libvlc-all/3.7.0) |
 | Author attribution | VideoLAN and contributors |
-| Declared AAR license | [LGPL-2.1](app/src/main/assets/licenses/LGPL-2.1.txt) |
+| License declared in Maven POM (not the entire native payload) | [LGPL-2.1](app/src/main/assets/licenses/LGPL-2.1.txt) |
 | Official upstream source | [VideoLAN libvlcjni](https://code.videolan.org/videolan/libvlcjni) |
 | Version-specific upstream build reference | [VideoLAN VLC Android `libvlc-3.7.0` tag](https://github.com/videolan/vlc-android/tree/libvlc-3.7.0) |
 | 3.x library source pin in that reference | [`7cd0c151da4162aa3052fb6949ddab1436d8fafb`](https://code.videolan.org/videolan/libvlcjni/-/tree/7cd0c151da4162aa3052fb6949ddab1436d8fafb), recorded in the upstream [build script](https://github.com/videolan/vlc-android/blob/libvlc-3.7.0/buildsystem/compile.sh) |
+| Pinned VLC core recorded by the JNI build recipe | [`3458be162f476ff64b639140b684efa1143ddeea`](https://github.com/videolan/vlc/commit/3458be162f476ff64b639140b684efa1143ddeea), followed by the JNI repository's Android patches |
 
 Minimal TV does not intentionally patch the default Maven AAR. The cited source
 pin is the 3.x revision in the tagged upstream build script, not a verified
-byte-for-byte match to the Maven binary or its native dependency set.
+byte-for-byte reproduction of the Maven binary or its native dependency set.
+
+### Verified native payload in 1.0.8
+
+The ARM LibVLC and LibVLC JNI binaries in both published 1.0.8 APKs match
+the 3.7.0 AAR. The actual `libvlc.so` for each ABI contains the FFmpeg
+configuration `--enable-gpl --enable-postproc --enable-static --disable-shared`
+and the license string `libavcodec license: GPL version 2 or later`. See
+[FFmpeg's licensing explanation](https://ffmpeg.org/legal.html) and the
+[included GPLv2 text](app/src/main/assets/licenses/GPL-2.0.txt). The Maven
+POM does not override the license of that statically included native FFmpeg.
+
+The [VideoLAN tag's release CI](https://github.com/videolan/vlc-android/blob/libvlc-3.7.0/buildsystem/gitlab/.gitlab-ci.yml)
+and [tagged build script](https://github.com/videolan/vlc-android/blob/libvlc-3.7.0/buildsystem/compile.sh)
+describe the per-ABI build and prebuilt-contribs lookup. The pinned core's
+[FFmpeg recipe](https://github.com/videolan/vlc/blob/3458be162f476ff64b639140b684efa1143ddeea/contrib/src/ffmpeg/rules.mak)
+references FFmpeg 4.4.5 and its [tarball checksum](https://github.com/videolan/vlc/blob/3458be162f476ff64b639140b684efa1143ddeea/contrib/src/ffmpeg/SHA512SUMS).
+These are source leads, not a verified complete source bundle for the exact
+contributions used.
+
+This shows that the stock package is not LGPL-only. It does not determine
+the obligations for the Android app and combined distribution as a whole.
+Minimal TV's own source remains MIT; MIT does not grant rights to bundled
+components. A complete license and source review is still required before
+publishing binaries with this dependency.
 
 ### Rebuilding against a modified LibVLC
 
@@ -43,12 +68,14 @@ upstream notices and comply with the licenses of all components you include.
 
 ### Remaining release audit
 
-This notice and local replacement route are not a certification of past
+This draft holds publication with the current stock AAR. Ordinary CI and an
+explicitly approved non-public signing check remain available. This notice
+and local replacement route are not a certification of past
 APKs or of the exact corresponding native source. Before a new binary release,
 verify the published AAR provenance and its native dependencies, provide the
 exact corresponding source and build scripts as required, and test a locally
-substituted AAR on Android. Do not substitute the Maven bindings source JAR or a generic VLC source link for
-that audit. This change does not replace existing release assets.
+substituted AAR on Android. The Maven bindings source JAR and generic VLC
+project link are not a substitute for that audit. This change does not replace existing release assets.
 
 ## AndroidX and Material
 

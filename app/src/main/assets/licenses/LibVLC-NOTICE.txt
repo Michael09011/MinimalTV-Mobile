@@ -1,19 +1,28 @@
 LibVLC for Android -- VideoLAN and contributors
-This application dynamically links the unmodified VideoLAN LibVLC Android
-3.7.0 AAR, org.videolan.android:libvlc-all:3.7.0, LGPL-2.1 as declared
-by VideoLAN in the published POM. See LGPL-2.1.txt. Nothing in the app
-restricts modification of LibVLC or reverse engineering for debugging
-such modifications. Rebuild this app with a relinkable, ABI-compatible
-replacement AAR using the Gradle dependency in app/build.gradle.kts.
 
-Published artifact and bindings source jar (not the full native source):
+This application uses the unmodified VideoLAN LibVLC Android 3.7.0 AAR
+(org.videolan.android:libvlc-all:3.7.0). Its published Maven POM declares
+LGPL-2.1; see LGPL-2.1.txt. That is not an LGPL-only statement for everything
+in the AAR.
+
+The included ARM libvlc.so binaries contain FFmpeg built with --enable-gpl
+--enable-postproc --enable-static --disable-shared. The binaries identify
+libavcodec as GPL version 2 or later. See GPL-2.0.txt and
+https://ffmpeg.org/legal.html. Other incorporated components have their own
+terms. This attribution is not a complete native dependency inventory or a
+statement that redistribution requirements have been fully satisfied.
+
+The project documents how to rebuild the app against a compatible replacement
+AAR for making and debugging modifications to the library, subject to the
+applicable terms. No production signing key is needed for this local build.
+
+Published artifact and bindings source JAR (not the full native source):
 https://repo.maven.apache.org/maven2/org/videolan/android/libvlc-all/3.7.0/
-LibVLC Android library source and native build system:
+VideoLAN Android library source and native build system:
 https://code.videolan.org/videolan/libvlcjni
-VLC and its third-party source and build information:
+VLC source and third-party build information:
 https://code.videolan.org/videolan/vlc
-https://code.videolan.org/videolan/vlc-android
+https://github.com/videolan/vlc-android/tree/libvlc-3.7.0
 
-Version-specific Android build reference and instructions for a compatible
-local AAR replacement:
+Source provenance, rebuild instructions, and release audit status:
 https://github.com/Michael09011/MinimalTV-Mobile/blob/main/THIRD_PARTY_NOTICES.md
