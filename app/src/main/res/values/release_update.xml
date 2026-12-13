@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="release_update_title">앱 업데이트</string>
+    <string name="release_update_current">현재 버전: %1$s</string>
+    <string name="release_update_check">업데이트 확인</string>
+    <string name="release_update_checking">새 버전 확인 중…</string>
+    <string name="release_update_auto">앱을 열 때 자동 확인</string>
+    <string name="release_update_install">업데이트 설치</string>
+    <string name="release_update_continue">설치 계속</string>
+    <string name="release_update_latest">최신 버전을 사용 중이야.</string>
+    <string name="release_update_found">버전 %1$s을 설치할 수 있어.</string>
+    <string name="release_update_progress">다운로드 중: %1$d%%</string>
+    <string name="release_update_check_error">업데이트를 확인할 수 없어. 연결 상태를 확인한 뒤 다시 시도해 줘.</string>
+    <string name="release_update_download_error">APK를 다운로드하거나 검증하지 못했어. 설치하지 않았어.</string>
+    <string name="release_update_allow_source">시스템 설정에서 이 앱의 설치를 허용한 다음 돌아와서 설치를 계속해 줘.</string>
+    <string name="release_update_system_confirm">안드로이드 설치 화면에서 업데이트를 확인해 줘.</string>
+    <string name="release_update_installer_error">이 기기에서 설치 화면을 열 수 없어. GitHub Releases에서 직접 설치해 줘.</string>
+    <string name="release_update_toast">Minimal TV %1$s 업데이트가 있어. 앱 업데이트 메뉴에서 확인해 줘.</string>
+    <string name="release_update_unsupported">이 기능은 공식 모바일 및 Android TV 빌드에서만 사용할 수 있어.</string>
+</resources>

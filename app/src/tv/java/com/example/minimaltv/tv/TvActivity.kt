@@ -62,6 +62,9 @@ import com.example.minimaltv.ui.favorites.FavoritesViewModel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
+import com.example.minimaltv.update.UpdateActivity
+import com.example.minimaltv.update.checkForUpdateOnLaunch
+
 @OptIn(UnstableApi::class)
 class TvActivity : AppCompatActivity() {
     private lateinit var model: TvViewModel
@@ -110,6 +113,7 @@ class TvActivity : AppCompatActivity() {
         setContentView(surface)
         setImmersive()
         updateSources()
+        if (savedInstanceState == null) checkForUpdateOnLaunch()
         selectedSourceId?.takeIf { !it.startsWith(":") }?.let {
             model.loadChannelsForPlaylist(it)
             model.observeGuide(active = true, player = false)
@@ -193,6 +197,7 @@ class TvActivity : AppCompatActivity() {
                 REFRESH -> model.refreshAllPlaylists()
                 LIVE_INPUT -> startActivity(Intent(this, LiveInputSetupActivity::class.java))
                 DIAGNOSTICS -> showDiagnostics()
+                APP_UPDATE -> startActivity(Intent(this, UpdateActivity::class.java))
                 VLC_FIRST -> {
                     setTvPrefersVlc(this, !tvPrefersVlc(this))
                     updateSources()
@@ -246,6 +251,7 @@ class TvActivity : AppCompatActivity() {
         rows += ShelfRow(REFRESH, getString(R.string.tv_refresh))
         rows += ShelfRow(LIVE_INPUT, getString(R.string.tv_live_input_label))
         rows += ShelfRow(DIAGNOSTICS, getString(R.string.tv_diagnostics))
+        rows += ShelfRow(APP_UPDATE, getString(R.string.release_update_title))
         rows += ShelfRow(ENGINE, getString(R.string.settings_alternate_engine),
             getString(if (alternateEngineEnabled(this)) R.string.tv_engine_on else R.string.tv_engine_off))
         rows += ShelfRow(VLC_FIRST, getString(R.string.tv_vlc_first),
@@ -651,6 +657,7 @@ class TvActivity : AppCompatActivity() {
         const val REFRESH = ":refresh"
         const val LIVE_INPUT = ":live-input"
         const val DIAGNOSTICS = ":diagnostics"
+        const val APP_UPDATE = ":app-update"
         const val ENGINE = ":engine"
         const val VLC_FIRST = ":vlc-first"
         val BACKGROUND = 0xff0b1324.toInt()

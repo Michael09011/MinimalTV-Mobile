@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="release_update_title">アプリの更新</string>
+    <string name="release_update_current">現在のバージョン：%1$s</string>
+    <string name="release_update_check">更新を確認</string>
+    <string name="release_update_checking">更新を確認中…</string>
+    <string name="release_update_auto">起動時に自動確認</string>
+    <string name="release_update_install">更新をインストール</string>
+    <string name="release_update_continue">インストールを続ける</string>
+    <string name="release_update_latest">最新版を使用中です。</string>
+    <string name="release_update_found">バージョン %1$s をダウンロードできます。</string>
+    <string name="release_update_progress">ダウンロード中：%1$d%%</string>
+    <string name="release_update_check_error">更新を確認できません。接続を確認して再試行してください。</string>
+    <string name="release_update_download_error">APK のダウンロードまたは検証ができませんでした。インストールしていません。</string>
+    <string name="release_update_allow_source">システム設定でこのアプリからのインストールを許可し、戻って続けてください。</string>
+    <string name="release_update_system_confirm">Android のインストール画面で更新を確認してください。</string>
+    <string name="release_update_installer_error">インストール画面を開けません。GitHub Releases から手動でインストールしてください。</string>
+    <string name="release_update_toast">Minimal TV %1$s が利用できます。アプリの更新を開いてください。</string>
+    <string name="release_update_unsupported">公式のモバイル版と Android TV 版でのみ更新を利用できます。</string>
+</resources>

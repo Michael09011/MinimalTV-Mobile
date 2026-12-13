@@ -46,11 +46,15 @@ import com.example.minimaltv.ui.player.VideoPlayerScreen
 import com.example.minimaltv.ui.settings.SettingsScreen
 import com.example.minimaltv.ui.theme.MinimalTVTheme
 
+import com.example.minimaltv.update.checkForUpdateOnLaunch
+
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         
+        if (savedInstanceState == null) checkForUpdateOnLaunch()
+
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
