@@ -68,9 +68,13 @@ upstream notices and comply with the licenses of all components you include.
 
 ### Remaining release audit
 
-This draft holds publication with the current stock AAR. Ordinary CI and an
-explicitly approved non-public signing check remain available. This notice
-and local replacement route are not a certification of past
+This draft holds both new APK publication and signing checks with the
+current stock AAR. Although sign-check does not publish a release, its
+intermediate APK artifact would be downloadable from this public repository.
+Verify-only CI still builds and inspects both APKs without uploading them.
+The [previous one-off signing check](https://github.com/Michael09011/MinimalTV-Mobile/actions/runs/49080293970)
+passed and did not publish a release. Do not repeat it while this hold is
+active. This notice and local replacement route are not a certification of past
 APKs or of the exact corresponding native source. Before a new binary release,
 verify the published AAR provenance and its native dependencies, provide the
 exact corresponding source and build scripts as required, and test a locally

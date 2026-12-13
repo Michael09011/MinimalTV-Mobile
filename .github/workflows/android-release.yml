@@ -18,9 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Verify build, test signing without publication, or check the publish guard"
+        description: "Verify builds and notices without distributing APKs (signing and publication on hold)"
         type: choice
-        options: [verify, sign-check, publish]
+        options: [verify]
         default: verify
         required: true
 
@@ -79,10 +79,10 @@ jobs:
               sign=true
             fi
           fi
-          # Fail closed until native source and the distribution terms are resolved.
-          # Verify and non-public sign-check remain allowed without publication.
-          if [[ "$publish" == true ]]; then
-            echo "::error::Android publication blocked: stock LibVLC 3.7.0 native source and licensing audit remains open (see THIRD_PARTY_NOTICES.md)."
+          # Public-repository Actions APK artifacts count as binary distribution.
+          # Fail before artifact upload or granting an approval-gated signer access.
+          if [[ "$sign" == true || "$publish" == true ]]; then
+            echo "::error::Android signing and publication blocked: APK artifact upload is on hold pending the stock LibVLC 3.7.0 native source and licensing audit (see THIRD_PARTY_NOTICES.md)."
             exit 1
           fi
           printf 'version=%s\ncode=%s\nsign=%s\npublish=%s\n' "$version" "$code" "$sign" "$publish" >> "$GITHUB_OUTPUT"
