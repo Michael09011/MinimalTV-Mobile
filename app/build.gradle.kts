@@ -21,16 +21,55 @@ android {
 
     defaultConfig {
         applicationId = "com.example.minimaltv"
+        manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.6"
-
-        ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        versionCode = 7
+        versionName = "1.0.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    val dualPreview = providers.gradleProperty("dualEnginePreview").orNull == "true"
+    val stableTv = providers.gradleProperty("stableTvPreview").orNull == "true"
+    val parallelTv = providers.gradleProperty("parallelTvPreview").orNull == "true"
+    flavorDimensions += "device"
+    productFlavors {
+        create("mobile") {
+            dimension = "device"
+            if (dualPreview) {
+                applicationIdSuffix = ".mobile.dual"
+                versionNameSuffix = "-dual.1"
+                manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV Dual"
+                ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            } else if (stableTv) {
+                applicationIdSuffix = ".mobile.stability"
+                versionNameSuffix = "-stability.1"
+                manifestPlaceholders["mobileLauncherLabel"] = "Minimal TV Stability"
+            } else {
+                applicationIdSuffix = ".local"
+                ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
+        }
+        create("tv") {
+            dimension = "device"
+            applicationIdSuffix = when {
+                dualPreview -> ".tv.dual"
+                stableTv -> ".tv.stability"
+                parallelTv -> ".tv.remote"
+                else -> ".tv"
+            }
+            versionNameSuffix = "-tv"
+            ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            manifestPlaceholders["tvLauncherLabel"] = when {
+                dualPreview -> "Minimal TV Dual"
+                stableTv -> "Minimal TV Stability"
+                parallelTv -> "Minimal TV Preview"
+                else -> "@string/tv_app_name"
+            }
         }
     }
 

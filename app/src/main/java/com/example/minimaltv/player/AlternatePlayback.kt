@@ -17,6 +17,12 @@ import org.videolan.libvlc.MediaPlayer
 import kotlin.math.roundToInt
 
 private const val SETTINGS = "minimal_tv_settings"
+internal fun tvPrefersVlc(context: Context): Boolean =
+    context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).getBoolean("tv_vlc_first", false)
+internal fun setTvPrefersVlc(context: Context, preferred: Boolean) {
+    context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).edit()
+        .putBoolean("tv_vlc_first", preferred).apply()
+}
 internal fun alternateEngineEnabled(context: Context): Boolean =
     context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE).getBoolean("alternate_engine", true)
 internal fun setAlternateEngineEnabled(context: Context, enabled: Boolean) {
@@ -58,9 +64,11 @@ internal class AlternatePlayer(context: Context) {
     private var volume = 1f
     private var videoSeen = false
     private var startup: Runnable? = null
-    private data class Request(val uri: Uri, val preferHardware: Boolean, val event: (AlternateState) -> Unit)
+    private data class Request(val uri: Uri, val preferHardware: Boolean, val referer: String,
+        val userAgent: String, val onLiveChanged: (Boolean) -> Unit, val event: (AlternateState) -> Unit)
 
-    fun play(url: String, preferHardware: Boolean, event: (AlternateState) -> Unit) {
+    fun play(url: String, preferHardware: Boolean, referer: String = "", userAgent: String = "",
+        onLiveChanged: (Boolean) -> Unit = {}, event: (AlternateState) -> Unit) {
         stopNative()
         val uri = Uri.parse(url)
         if ((uri.scheme != "https" && uri.scheme != "http") || uri.host.isNullOrBlank()) {
@@ -68,7 +76,7 @@ internal class AlternatePlayer(context: Context) {
             event(AlternateState.ERROR)
             return
         }
-        request = Request(uri, preferHardware, event)
+        request = Request(uri, preferHardware, referer, userAgent, onLiveChanged, event)
         event(AlternateState.BUFFERING)
         startIfReady()
     }
@@ -111,16 +119,21 @@ internal class AlternatePlayer(context: Context) {
             Media(core, wanted.uri).let { media ->
                 try {
                     media.setHWDecoderEnabled(wanted.preferHardware, false)
+                    if (wanted.referer.isNotEmpty()) media.addOption(":http-referrer=${wanted.referer}")
+                    if (wanted.userAgent.isNotEmpty()) media.addOption(":http-user-agent=${wanted.userAgent}")
                     instance.setMedia(media)
                 } finally {
                     media.release()
                 }
             }
+            var reportedLive = false
+            var firstVideoAt = 0L
             instance.setEventListener { event ->
                 if (player === instance && request === wanted) {
                     when (event.type) {
                         MediaPlayer.Event.Vout -> if (event.voutCount > 0) {
                             videoSeen = true
+                            if (firstVideoAt == 0L) firstVideoAt = android.os.SystemClock.elapsedRealtime()
                             cancelDeadline()
                             wanted.event(AlternateState.VIDEO)
                         }
@@ -129,6 +142,17 @@ internal class AlternatePlayer(context: Context) {
                         MediaPlayer.Event.Buffering -> if (event.buffering < 100f && !videoSeen)
                             wanted.event(AlternateState.BUFFERING)
                         MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> failed(wanted)
+                    }
+                    if (player === instance && videoSeen && (event.type == MediaPlayer.Event.TimeChanged ||
+                            event.type == MediaPlayer.Event.LengthChanged || event.type == MediaPlayer.Event.SeekableChanged)) {
+                        val live = likelyVlcLive(
+                            android.os.SystemClock.elapsedRealtime() - firstVideoAt,
+                            instance.length, instance.isSeekable
+                        )
+                        if (live != reportedLive) {
+                            reportedLive = live
+                            wanted.onLiveChanged(live)
+                        }
                     }
                 }
             }

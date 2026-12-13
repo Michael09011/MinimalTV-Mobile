@@ -65,6 +65,7 @@ import com.example.minimaltv.R
 import com.example.minimaltv.data.model.Channel
 import com.example.minimaltv.player.ExoPlayerManager
 import com.example.minimaltv.player.AlternatePlayer
+import com.example.minimaltv.player.showVlcLiveBadge
 import com.example.minimaltv.player.AlternateState
 import com.example.minimaltv.player.shouldSwitchToVlc
 import com.example.minimaltv.player.PlaybackRecovery
@@ -90,7 +91,10 @@ fun VideoPlayerScreen(
     val recovery = remember(player) { PlaybackRecovery() }
     val alternate = remember(player) { AlternatePlayer(context) }
     var usingVlc by remember(player) { mutableStateOf(false) }
+    var triedVlc by remember(player) { mutableStateOf(false) }
     val currentChannel by rememberUpdatedState(channel)
+    val vlcPreferred by rememberUpdatedState(viewModel.settingsManager.isVlcPreferred.value)
+    val autoEngineSwitch by rememberUpdatedState(viewModel.settingsManager.isAlternateEngineEnabled.value)
     var reconnectAttempt by remember { mutableIntStateOf(0) }
     var playbackErrorLabel by remember { mutableStateOf<String?>(null) }
     var retryAllowed by remember { mutableStateOf(true) }
@@ -98,6 +102,7 @@ fun VideoPlayerScreen(
     var buffering by remember { mutableStateOf(true) }
     var playbackError by remember { mutableStateOf(false) }
     var live by remember { mutableStateOf(false) }
+    var vlcLive by remember { mutableStateOf(false) }
     var controlActivity by remember { mutableIntStateOf(0) }
     var showControls by remember { mutableStateOf(true) }
     var isLandscape by remember { mutableStateOf(false) }
@@ -156,6 +161,66 @@ fun VideoPlayerScreen(
         }
     }
 
+    fun startVlc(item: Channel, media3Fallback: Boolean) {
+        recovery.reset()
+        triedVlc = true
+        usingVlc = true
+        reconnectAttempt = 0
+        playbackError = false
+        playbackErrorLabel = null
+        buffering = true
+        isPlaying = false
+        player.stop()
+        player.clearMediaItems()
+        player.clearVideoSurface()
+        alternate.setVolume(volume)
+        val media3WasLive = !media3Fallback && live
+        val hls = item.streamType.equals("hls", ignoreCase = true) ||
+            android.net.Uri.parse(item.streamUrl).path?.endsWith(".m3u8", ignoreCase = true) == true
+        vlcLive = showVlcLiveBadge(item.live, media3WasLive, hls, false)
+        alternate.play(item.streamUrl, hardwareAcceleration, item.httpReferer, item.httpUserAgent,
+            onLiveChanged = { likely ->
+                if (usingVlc && currentChannel?.id == item.id && currentChannel?.streamUrl == item.streamUrl) {
+                    vlcLive = showVlcLiveBadge(item.live, media3WasLive, hls, likely)
+                }
+            }
+        ) { state ->
+            val active = currentChannel
+            if (!usingVlc || exiting || !retryAllowed || active?.id != item.id || active?.streamUrl != item.streamUrl || active?.streamType != item.streamType) {
+                return@play
+            }
+            when (state) {
+                AlternateState.BUFFERING -> buffering = true
+                AlternateState.VIDEO -> { buffering = false; isPlaying = true }
+                AlternateState.PLAYING -> isPlaying = true
+                AlternateState.PAUSED -> isPlaying = false
+                AlternateState.ERROR -> {
+                    buffering = false
+                    isPlaying = false
+                    if (media3Fallback && autoEngineSwitch) {
+                        usingVlc = false
+                        buffering = true
+                        exoPlayerManager.play(item.streamUrl, item.streamType, item.httpReferer, item.httpUserAgent)
+                    } else {
+                        playbackError = true
+                        playbackErrorLabel = "LibVLC"
+                    }
+                }
+            }
+        }
+    }
+
+    fun startPreferred(item: Channel) {
+        triedVlc = false
+        if (vlcPreferred) startVlc(item, media3Fallback = true)
+        else {
+            usingVlc = false
+            buffering = true
+            playbackError = false
+            exoPlayerManager.play(item.streamUrl, item.streamType, item.httpReferer, item.httpUserAgent)
+        }
+    }
+
     DisposableEffect(activity) {
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         retryAllowed = lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
@@ -164,9 +229,8 @@ fun VideoPlayerScreen(
                 Lifecycle.Event.ON_START -> {
                     retryAllowed = true
                     if (usingVlc) {
-                        usingVlc = false
                         playbackErrorLabel = null
-                        currentChannel?.let { exoPlayerManager.play(it.streamUrl, it.streamType) }
+                        currentChannel?.let { startPreferred(it) }
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
@@ -203,41 +267,18 @@ fun VideoPlayerScreen(
                 if (exiting || !retryAllowed) return
                 val failed = currentChannel ?: return
                 if (usingVlc) return
-                if (shouldSwitchToVlc(context, error, tried = false)) {
-                    recovery.reset()
-                    usingVlc = true
-                    reconnectAttempt = 0
-                    playbackError = false
-                    buffering = true
-                    isPlaying = false
+                if (shouldSwitchToVlc(context, error, tried = triedVlc)) {
                     PlaybackDiagnostics.save(context, "mobile", error, com.example.minimaltv.player.PlaybackRetryResult(null, null, 0))
-                    player.stop()
-                    player.clearVideoSurface()
-                    alternate.setVolume(volume)
-                    alternate.play(failed.streamUrl, hardwareAcceleration) { state ->
-                        if (usingVlc && currentChannel?.id == failed.id) {
-                            when (state) {
-                                AlternateState.BUFFERING -> buffering = true
-                                AlternateState.VIDEO -> { buffering = false; isPlaying = true }
-                                AlternateState.PLAYING -> isPlaying = true
-                                AlternateState.PAUSED -> isPlaying = false
-                                AlternateState.ERROR -> {
-                                    buffering = false
-                                    isPlaying = false
-                                    playbackError = true
-                                    playbackErrorLabel = "LibVLC"
-                                }
-                            }
-                        }
-                    }
+                    startVlc(failed, media3Fallback = false)
                     return
                 }
                 val result = recovery.afterError(error) {
                     val selected = currentChannel
                     if (!exiting && retryAllowed && selected != null && selected.id == failed.id &&
-                        selected.streamUrl == failed.streamUrl && selected.streamType == failed.streamType) {
+                        selected.streamUrl == failed.streamUrl && selected.streamType == failed.streamType &&
+                        selected.httpReferer == failed.httpReferer && selected.httpUserAgent == failed.httpUserAgent) {
                         reconnectAttempt = 0
-                        exoPlayerManager.play(failed.streamUrl, failed.streamType)
+                        exoPlayerManager.play(failed.streamUrl, failed.streamType, failed.httpReferer, failed.httpUserAgent)
                     }
                 }
                 PlaybackDiagnostics.save(context, "mobile", error, result)
@@ -282,13 +323,15 @@ fun VideoPlayerScreen(
         }
     }
 
-    LaunchedEffect(channel?.id, channel?.streamUrl, channel?.streamType) {
+    LaunchedEffect(channel?.id, channel?.streamUrl, channel?.streamType, channel?.httpReferer, channel?.httpUserAgent) {
         recovery.reset()
         alternate.clear()
         usingVlc = false
+        live = false
+        vlcLive = false
         reconnectAttempt = 0
         playbackErrorLabel = null
-        channel?.let { exoPlayerManager.play(it.streamUrl, it.streamType) }
+        channel?.let { startPreferred(it) }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -312,13 +355,6 @@ fun VideoPlayerScreen(
                 modifier = videoModifier
             )
         }
-        if (usingVlc && showControls) {
-            Surface(modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp),
-                shape = RoundedCornerShape(8.dp)) {
-                Text("LibVLC", modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
-            }
-        }
-
 
         if (reconnectAttempt > 0) {
             Surface(modifier = Modifier.align(Alignment.Center), shape = RoundedCornerShape(12.dp)) {
@@ -338,7 +374,8 @@ fun VideoPlayerScreen(
                         alternate.clear()
                         usingVlc = false
                         reconnectAttempt = 0
-                        channel?.let { exoPlayerManager.play(it.streamUrl, it.streamType) }
+                        playbackErrorLabel = null
+                        channel?.let { startPreferred(it) }
                         showControls = true
                     }) { Text(stringResource(R.string.player_retry)) }
                 }
@@ -391,13 +428,14 @@ fun VideoPlayerScreen(
             PlayerControlsOverlay(
                 channel = channel,
                 guide = channel?.let { guide[it.id] },
-                live = live,
+                live = if (usingVlc) vlcLive else live,
                 isPlaying = isPlaying,
                 isLandscape = isLandscape,
                 resizeMode = resizeMode,
                 volume = volume,
                 showVolumeBar = showVolumeBar,
                 showSidebar = showSidebar,
+                playbackEngineLabel = if (usingVlc) "LibVLC" else "Media3",
                 onPlayPauseToggle = {
                     controlActivity++
                     if (usingVlc) {
@@ -510,7 +548,8 @@ fun PlayerControlsOverlay(
     onToggleVolume: () -> Unit,
     onVolumeChange: (Float) -> Unit,
     onToggleOrientation: () -> Unit,
-    onToggleResizeMode: () -> Unit
+    onToggleResizeMode: () -> Unit,
+    playbackEngineLabel: String? = null
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         // 상단 컨트롤 바 최적화
@@ -589,6 +628,26 @@ fun PlayerControlsOverlay(
                     imageVector = if (isLandscape) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, 
                     contentDescription = stringResource(R.string.player_toggle_screen), 
                     tint = Color.White
+                )
+            }
+        }
+
+        // Keep the label below the buttons so it never reduces their touch targets.
+        if (channel != null && playbackEngineLabel != null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 52.dp, end = 8.dp),
+                color = Color.Black.copy(alpha = 0.75f),
+                contentColor = Color.White,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = playbackEngineLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
         }

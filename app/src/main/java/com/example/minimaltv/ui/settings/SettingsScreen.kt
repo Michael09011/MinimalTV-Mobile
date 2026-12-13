@@ -274,6 +274,14 @@ fun SettingsScreen(viewModel: TvViewModel) {
                     onCheckedChange = { settingsManager.setAlternateEngine(it) }
                 )
                 
+                SettingsToggleItem(
+                    title = stringResource(R.string.settings_vlc_first),
+                    description = stringResource(R.string.settings_vlc_first_desc),
+                    icon = Icons.Default.Settings,
+                    checked = settingsManager.isVlcPreferred.value,
+                    onCheckedChange = { settingsManager.setVlcPreferred(it) }
+                )
+
                 SettingsNavigationItem(
                     title = stringResource(R.string.settings_update_interval),
                     description = when(settingsManager.updateInterval.value) {

@@ -10,6 +10,8 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 class ExoPlayerManager(private val context: Context) {
     private var player: ExoPlayer? = null
@@ -33,7 +35,7 @@ class ExoPlayerManager(private val context: Context) {
             .also { player = it }
     }
 
-    fun play(url: String, streamType: String = "") {
+    fun play(url: String, streamType: String = "", referer: String = "", userAgent: String = "") {
         if (url.isBlank()) return
         val isHls = streamType == "hls" || (streamType.isEmpty() &&
             Uri.parse(url).path?.endsWith(".m3u8", ignoreCase = true) == true)
@@ -44,16 +46,18 @@ class ExoPlayerManager(private val context: Context) {
             .build()
 
         // HLS(.m3u8)를 위한 전용 소스 빌더 사용 (안정성 강화)
+        val http = DefaultHttpDataSource.Factory()
+        if (userAgent.isNotEmpty()) http.setUserAgent(userAgent)
+        if (referer.isNotEmpty()) http.setDefaultRequestProperties(mapOf("Referer" to referer))
+        val dataSource = DefaultDataSource.Factory(context, http)
         val mediaSource = if (isHls) {
-            HlsMediaSource.Factory(DefaultDataSource.Factory(context))
-                .createMediaSource(mediaItem)
+            HlsMediaSource.Factory(dataSource).createMediaSource(mediaItem)
         } else {
-            null
+            DefaultMediaSourceFactory(dataSource).createMediaSource(mediaItem)
         }
 
         player?.let {
-            if (mediaSource != null) it.setMediaSource(mediaSource)
-            else it.setMediaItem(mediaItem)
+            it.setMediaSource(mediaSource)
             
             it.prepare()
             it.play()

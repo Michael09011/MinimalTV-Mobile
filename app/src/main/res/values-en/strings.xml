@@ -128,4 +128,6 @@
     <string name="settings_alternate_engine">Automatic playback engine fallback</string>
     <string name="settings_alternate_engine_desc">Try LibVLC once when Media3 cannot read video or initialize/use its decoder.</string>
     <string name="player_using_vlc">Switching to LibVLC…</string>
+    <string name="settings_vlc_first">Prefer LibVLC</string>
+    <string name="settings_vlc_first_desc">Start new channels with LibVLC. If automatic engine switching is on, try Media3 once on failure.</string>
 </resources>

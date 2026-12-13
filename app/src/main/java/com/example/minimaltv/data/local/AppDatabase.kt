@@ -73,7 +73,7 @@ interface ChannelDao {
     suspend fun deleteChannelsByPlaylist(playlistId: String)
 }
 
-@Database(entities = [Playlist::class, Channel::class], version = 5, exportSchema = false)
+@Database(entities = [Playlist::class, Channel::class], version = 6, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
     abstract fun channelDao(): ChannelDao
@@ -93,6 +93,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val migration5To6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE channels ADD COLUMN httpReferer TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE channels ADD COLUMN httpUserAgent TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -100,7 +107,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "minimal_tv_database"
                 )
-                .addMigrations(migration4To5)
+                .addMigrations(migration4To5, migration5To6)
                 .build()
                 INSTANCE = instance
                 instance
