@@ -6,10 +6,14 @@ restricts modification of LibVLC or reverse engineering for debugging
 such modifications. Rebuild this app with a relinkable, ABI-compatible
 replacement AAR using the Gradle dependency in app/build.gradle.kts.
 
-Library artifact and published source archive:
+Published artifact and bindings source jar (not the full native source):
 https://repo.maven.apache.org/maven2/org/videolan/android/libvlc-all/3.7.0/
 LibVLC Android library source and native build system:
 https://code.videolan.org/videolan/libvlcjni
 VLC and its third-party source and build information:
 https://code.videolan.org/videolan/vlc
 https://code.videolan.org/videolan/vlc-android
+
+Version-specific Android build reference and instructions for a compatible
+local AAR replacement:
+https://github.com/Michael09011/MinimalTV-Mobile/blob/main/THIRD_PARTY_NOTICES.md

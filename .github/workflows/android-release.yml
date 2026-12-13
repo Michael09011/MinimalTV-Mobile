@@ -117,12 +117,12 @@ jobs:
           import sys
 
           unsigned = Path(sys.argv[1])
-          licenses = ("NOTICE.txt", "MIT-MinimalTV.txt", "Apache-2.0.txt", "LGPL-2.1.txt")
-          source = Path("app/src/main/assets/open_source_licenses")
+          licenses = ("NOTICE.txt", "MIT-MinimalTV.txt", "Apache-2.0.txt", "LibVLC-NOTICE.txt", "LGPL-2.1.txt")
+          source = Path("app/src/main/assets/licenses")
           for variant in ("Mobile", "AndroidTV"):
               with ZipFile(unsigned / (variant + ".apk")) as apk:
                   for name in licenses:
-                      path = "assets/open_source_licenses/" + name
+                      path = "assets/licenses/" + name
                       expected = (source / name).read_bytes()
                       if not expected or apk.read(path) != expected:
                           raise RuntimeError(f"{variant}: missing or changed license asset: {name}")

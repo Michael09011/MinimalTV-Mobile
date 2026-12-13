@@ -1,0 +1,13 @@
+Minimal TV — third-party software notices
+========================================
+Minimal TV's own source is distributed under the MIT license, a copy of which
+is included in MIT-MinimalTV.txt. Independent third-party licenses still apply.
+
+This application uses LibVLC for Android. See LibVLC-NOTICE.txt and LGPL-2.1.txt.
+
+This application also incorporates AndroidX Media3, AndroidX libraries,
+and Material Components. Their published primary license is Apache-2.0.
+See Apache-2.0.txt and any accompanying upstream attribution materials.
+https://github.com/androidx/media
+https://github.com/androidx/androidx
+https://github.com/material-components/material-components-android
