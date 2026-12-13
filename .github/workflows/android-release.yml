@@ -111,6 +111,23 @@ jobs:
           mkdir "$RUNNER_TEMP/unsigned"
           cp app/build/outputs/apk/mobile/release/app-mobile-release-unsigned.apk "$RUNNER_TEMP/unsigned/Mobile.apk"
           cp app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk "$RUNNER_TEMP/unsigned/AndroidTV.apk"
+          python3 - "$RUNNER_TEMP/unsigned" <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import sys
+
+          unsigned = Path(sys.argv[1])
+          licenses = ("NOTICE.txt", "MIT-MinimalTV.txt", "Apache-2.0.txt", "LGPL-2.1.txt")
+          source = Path("app/src/main/assets/open_source_licenses")
+          for variant in ("Mobile", "AndroidTV"):
+              with ZipFile(unsigned / (variant + ".apk")) as apk:
+                  for name in licenses:
+                      path = "assets/open_source_licenses/" + name
+                      expected = (source / name).read_bytes()
+                      if not expected or apk.read(path) != expected:
+                          raise RuntimeError(f"{variant}: missing or changed license asset: {name}")
+              print(f"{variant}: verified {len(licenses)} open-source notice and license files")
+          PY
           cd "$RUNNER_TEMP/unsigned"
           sha256sum Mobile.apk AndroidTV.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
