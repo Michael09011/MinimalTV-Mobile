@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="release_update_title">App updates</string>
+    <string name="release_update_current">Installed version: %1$s</string>
+    <string name="release_update_check">Check for updates</string>
+    <string name="release_update_checking">Checking for updates…</string>
+    <string name="release_update_auto">Check automatically when opening the app</string>
+    <string name="release_update_install">Install update</string>
+    <string name="release_update_continue">Continue installation</string>
+    <string name="release_update_latest">You are using the latest release.</string>
+    <string name="release_update_found">Version %1$s is ready to download.</string>
+    <string name="release_update_progress">Downloading: %1$d%%</string>
+    <string name="release_update_check_error">Could not check for updates. Check your connection and try again.</string>
+    <string name="release_update_download_error">The APK could not be downloaded or verified. Nothing was installed.</string>
+    <string name="release_update_allow_source">Allow installs from this app in system settings, then return and continue.</string>
+    <string name="release_update_system_confirm">Confirm the update on the Android installation screen.</string>
+    <string name="release_update_installer_error">The installer is unavailable on this device. Install from GitHub Releases instead.</string>
+    <string name="release_update_toast">Minimal TV %1$s is available. Open App updates for details.</string>
+    <string name="release_update_unsupported">Updates are available only on official mobile and Android TV builds.</string>
+</resources>

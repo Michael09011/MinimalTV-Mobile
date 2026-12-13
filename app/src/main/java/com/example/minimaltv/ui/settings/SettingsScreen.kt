@@ -328,6 +328,12 @@ fun SettingsScreen(viewModel: TvViewModel) {
                 )
 
                 SettingsSectionHeader(stringResource(R.string.settings_info))
+                SettingsNavigationItem(
+                    title = stringResource(R.string.release_update_title),
+                    description = stringResource(R.string.release_update_check),
+                    icon = Icons.Default.Sync,
+                    onClick = { context.startActivity(Intent(context, com.example.minimaltv.update.UpdateActivity::class.java)) }
+                )
                 CompactSettingsRow(
                     title = stringResource(R.string.settings_version),
                     description = "v$currentVersion",
