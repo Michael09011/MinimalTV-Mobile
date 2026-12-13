@@ -112,13 +112,28 @@ android {
     }
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Several Android artifacts carry these same standard texts.
+            // Keep one upstream copy of each path instead of stripping both.
+            // Canonical copies and attribution are also in the APK's assets.
+            pickFirsts += setOf("META-INF/AL2.0", "META-INF/LGPL2.1")
         }
     }
 }
 
 dependencies {
-    implementation("org.videolan.android:libvlc-all:3.7.0")
+    val localLibVlc = providers.gradleProperty("libVlcLocalAar").orNull
+    if (localLibVlc == null) {
+        implementation("org.videolan.android:libvlc-all:3.7.0")
+    } else {
+        val aar = rootProject.file(localLibVlc)
+        require(aar.isFile && aar.extension.equals("aar", ignoreCase = true)) {
+            "libVlcLocalAar must point to an existing .aar file"
+        }
+        implementation(files(aar))
+        // Local file dependencies do not carry the Maven POM's dependencies.
+        implementation("androidx.annotation:annotation:1.7.1")
+        implementation("androidx.legacy:legacy-support-v4:1.0.0")
+    }
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

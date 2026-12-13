@@ -92,8 +92,7 @@ cd MinimalTV-Mobile
 
 ## 라이선스
 
-MIT License
+Minimal TV 본체 코드는 [MIT 라이선스](LICENSE)로 배포합니다. LibVLC 및 AndroidX 등
+외부 라이브러리에는 각자의 라이선스가 적용됩니다. [외부 라이브러리 고지 및 LibVLC 교체 빌드 안내](THIRD_PARTY_NOTICES.md)를 참고하세요.
 
----
-
-Copyright © 2026 Michael. All rights reserved.
+Copyright © 2026 Michael.
