@@ -62,10 +62,10 @@ import com.example.minimaltv.ui.favorites.FavoritesViewModel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-@OptIn(UnstableApi::class)
 import com.example.minimaltv.update.UpdateActivity
 import com.example.minimaltv.update.checkForUpdateOnLaunch
 
+@OptIn(UnstableApi::class)
 class TvActivity : AppCompatActivity() {
     private lateinit var model: TvViewModel
     private lateinit var favoritesModel: FavoritesViewModel
