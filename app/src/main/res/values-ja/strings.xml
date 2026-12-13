@@ -128,4 +128,6 @@
     <string name="settings_alternate_engine">再生エンジンの自動切替</string>
     <string name="settings_alternate_engine_desc">Media3の映像読み込みやデコーダーのエラー時に、LibVLCを一度試します。</string>
     <string name="player_using_vlc">LibVLCに切り替え中…</string>
+    <string name="settings_vlc_first">LibVLC を優先</string>
+    <string name="settings_vlc_first_desc">新しいチャンネルは LibVLC で開始します。自動切り替えがオンの場合、失敗時に一度だけ Media3 に切り替えます。</string>
 </resources>

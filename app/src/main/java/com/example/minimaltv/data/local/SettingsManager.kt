@@ -18,6 +18,7 @@ class SettingsManager(context: Context) {
 
     var isHardwareAccelerationEnabled = mutableStateOf(prefs.getBoolean("hw_accel", true))
     var isAlternateEngineEnabled = mutableStateOf(prefs.getBoolean("alternate_engine", true))
+    var isVlcPreferred = mutableStateOf(prefs.getBoolean("mobile_vlc_first", false))
     var isEpgEnabled = mutableStateOf(prefs.getBoolean("epg_enabled", true))
     var epgUrl = mutableStateOf(prefs.getString("epg_url", "") ?: "")
     var selectedLanguage = mutableStateOf(prefs.getString("app_language", "ko") ?: "ko")
@@ -39,6 +40,11 @@ class SettingsManager(context: Context) {
     fun setAlternateEngine(enabled: Boolean) {
         isAlternateEngineEnabled.value = enabled
         prefs.edit().putBoolean("alternate_engine", enabled).apply()
+    }
+
+    fun setVlcPreferred(preferred: Boolean) {
+        isVlcPreferred.value = preferred
+        prefs.edit().putBoolean("mobile_vlc_first", preferred).apply()
     }
 
     fun setEpgEnabled(enabled: Boolean) {

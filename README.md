@@ -1,16 +1,18 @@
 # Minimal TV - Android IPTV application
 
-![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue) ![Android](https://img.shields.io/badge/Android-15-green) ![Gradle](https://img.shields.io/badge/Gradle-9.0.0-blue) ![Android Studio](https://img.shields.io/badge/Android%20Studio-2024.2-blue?style=flat-square&logo=androidstudio&logoColor=white) 
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue) ![Android](https://img.shields.io/badge/Android-15-green) ![Gradle](https://img.shields.io/badge/Gradle-8.9-blue) ![Android Studio](https://img.shields.io/badge/Android%20Studio-2024.2-blue?style=flat-square&logo=androidstudio&logoColor=white)
 
 
 <img width="256" height="256" alt="icon" src="https://github.com/user-attachments/assets/0211dcff-dc75-4376-8172-2e69b1f9c512" />
 
-Minimal TV는 Jetpack Compose UI와 Media3 재생 엔진을 사용하는 안드로이드 IPTV 플레이어입니다. Android 8.0 이상에서 실행되며, Android 15(API 35)에 최적화되어 있습니다.
+Minimal TV는 Media3와 LibVLC를 사용하는 Android 모바일·Android TV IPTV 플레이어입니다. Android 8.0 이상에서 실행되며, Android 15(API 35)에 최적화되어 있습니다.
 
 ## 주요 기능
 
 * 플레이리스트 및 EPG 지원
-* HLS 기반 스트리밍 재생
+* HLS 재생, 현재 엔진 표시, LibVLC 우선 재생 옵션
+* M3U 채널별 Referer·User-Agent 전달 (`#EXTVLCOPT`)
+* Android TV 리모컨 탐색 및 Live Channels 연동
 * 즐겨찾기 및 최근 시청 목록
 * 백그라운드 자동 갱신(WorkManager)
 * 채널 검색 및 필터
@@ -23,7 +25,7 @@ Minimal TV는 Jetpack Compose UI와 Media3 재생 엔진을 사용하는 안드�
 
 - `tv.json`의 스트림 주소와 카테고리, 채널 설명을 읽습니다. `stream_type: hls`인 채널은 URL에 `.m3u8`이 없어도 HLS로 재생을 시도합니다.
 - `channels.json`의 채널 별칭을 등록된 M3U 채널과 매칭합니다. 여러 주소가 일치하면 채널 옆 메뉴에서 대체 스트림을 선택할 수 있습니다. 매칭되지 않은 채널은 재생 불가로 표시합니다.
-- 원격 갱신에 실패하면 이전 채널 목록을 사용합니다. 기존 버전 4 데이터베이스는 버전 5로 이전됩니다.
+- 원격 갱신에 실패하면 이전 채널 목록을 사용합니다. 기존 버전 4·5 데이터베이스는 버전 6으로 이전됩니다.
 - HEVC 스트림의 실제 재생 여부는 Android 기기에서 지원하는 디코더와 스트림 형식에 따라 달라집니다.
 
 ## 프로젝트 구조
@@ -61,8 +63,8 @@ com.example.minimaltv
 
 ### 1. 프로젝트 복제
 ```bash
-git clone https://github.com/michael/IPTV-Mobile-APP.git
-cd IPTV-Mobile-APP
+git clone https://github.com/Michael09011/MinimalTV-Mobile.git
+cd MinimalTV-Mobile
 ```
 
 ### 2. Android Studio
@@ -71,15 +73,14 @@ cd IPTV-Mobile-APP
 
 ### 3. CLI 빌드
 ```bash
-./gradlew assembleDebug
-./gradlew installDebug
+./gradlew :app:assembleMobileDebug :app:assembleTvDebug
 ```
 
 ## 시스템 요구 사항
 
 * Android 8.0 이상
 * Kotlin 2.0.21
-* Gradle 9.0.0
+* Gradle 8.9 (래퍼)
 
 ## 라이선스
 

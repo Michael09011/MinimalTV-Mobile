@@ -27,5 +27,7 @@ data class Channel(
     @ColumnInfo(defaultValue = "''") val aliasesJson: String = "",
     @ColumnInfo(defaultValue = "''") val alternativesJson: String = "",
     val live: Boolean? = null,
-    val featured: Boolean? = null
+    val featured: Boolean? = null,
+    @ColumnInfo(defaultValue = "''") val httpReferer: String = "",
+    @ColumnInfo(defaultValue = "''") val httpUserAgent: String = ""
 )
